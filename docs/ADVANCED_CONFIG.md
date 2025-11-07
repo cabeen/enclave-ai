@@ -1,17 +1,15 @@
-# Privacy & Multi-Modal Additions for UNIFIED_PLAN.md
+# Privacy, Multi-Modal & Data Export Code Examples
 
-This file contains the updated custom code and configuration files that need to replace sections in UNIFIED_PLAN.md
+This file contains complete code examples for the Admin Control Service, including privacy-aware routing, multi-modal support, and data export APIs.
 
 ---
 
-## Updated Custom Code: Family Control Service with Privacy & Multi-Modal
-
-**Replace the existing "Custom Code: Family Control Service" section with this:**
+## Admin Control Service with Privacy & Multi-Modal Support
 
 This is the ONLY custom code you need to write (~300 lines with privacy + multi-modal):
 
 ```python
-# family_service.py
+# admin_service.py (or family_service.py for family use cases)
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import StreamingResponse
 import httpx
@@ -35,11 +33,12 @@ langfuse = Langfuse(
     secret_key=LANGFUSE_SECRET_KEY
 )
 
-# Family configuration with privacy and multi-modal settings
-FAMILY_CONFIG = {
-    "parent@family.com": {
-        "role": "parent",
-        "litellm_key": "sk-family-parent-001",
+# Organization configuration with privacy and multi-modal settings
+# Note: Can be used for any organization type (companies, families, law firms, etc.)
+ORGANIZATION_CONFIG = {
+    "admin@organization.com": {
+        "role": "admin",
+        "litellm_key": "sk-org-admin-001",
         "allowed_models": ["*"],  # All models
         "monthly_budget": 50.00,
         "content_filter": False,
@@ -49,9 +48,9 @@ FAMILY_CONFIG = {
         "vision_mode": "cloud_allowed",
         "max_image_size_mb": 20,
     },
-    "child1@family.com": {
-        "role": "child",
-        "litellm_key": "sk-family-child1-001",
+    "user1@organization.com": {
+        "role": "standard",
+        "litellm_key": "sk-org-user1-001",
         "allowed_models": [
             "ollama/llama3.1:8b",
             "ollama/phi3:mini",
@@ -68,9 +67,9 @@ FAMILY_CONFIG = {
         "max_image_size_mb": 5,
         "allowed_file_types": ["image/png", "image/jpeg"],
     },
-    "child2@family.com": {
-        "role": "child",
-        "litellm_key": "sk-family-child2-001",
+    "user2@organization.com": {
+        "role": "standard",
+        "litellm_key": "sk-org-user2-001",
         "allowed_models": [
             "ollama/llama3.1:8b",
             "ollama/llama3.1:70b",
@@ -94,14 +93,14 @@ FAMILY_CONFIG = {
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request):
     """
-    Main proxy endpoint that enforces family rules, privacy, and multi-modal controls
+    Main proxy endpoint that enforces organization rules, privacy, and multi-modal controls
     """
     # Extract user from LibreChat's auth header
     user_email = request.headers.get("X-User-Email")
-    if not user_email or user_email not in FAMILY_CONFIG:
+    if not user_email or user_email not in ORGANIZATION_CONFIG:
         raise HTTPException(status_code=401, detail="Unauthorized user")
 
-    user_config = FAMILY_CONFIG[user_email]
+    user_config = ORGANIZATION_CONFIG[user_email]
     body = await request.json()
     model = body.get("model")
     messages = body.get("messages", [])
@@ -418,16 +417,16 @@ async def log_multimodal_request(user_email: str, has_images: bool, routed_to: s
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
-    return {"status": "healthy", "service": "family-control"}
+    return {"status": "healthy", "service": "admin-control"}
 
 
 @app.get("/user/{user_email}/stats")
 async def get_user_stats(user_email: str):
     """Get usage statistics including privacy metrics"""
-    if user_email not in FAMILY_CONFIG:
+    if user_email not in ORGANIZATION_CONFIG:
         raise HTTPException(status_code=404, detail="User not found")
 
-    user_config = FAMILY_CONFIG[user_email]
+    user_config = ORGANIZATION_CONFIG[user_email]
 
     # Query LiteLLM spend API
     async with httpx.AsyncClient() as client:
@@ -1054,7 +1053,7 @@ async def export_user_all_data(
             writer.writerows(costs)
 
         # 4. Export user metadata
-        user_config = FAMILY_CONFIG.get(user_email, {})
+        user_config = ORGANIZATION_CONFIG.get(user_email, {})
         with open(export_dir / "metadata.json", "w") as f:
             json.dump({
                 "user_email": user_email,
@@ -1100,8 +1099,8 @@ async def delete_user_data(
     # TODO: Add PostgreSQL deletion
 
     # Remove from configuration
-    if user_email in FAMILY_CONFIG:
-        del FAMILY_CONFIG[user_email]
+    if user_email in ORGANIZATION_CONFIG:
+        del ORGANIZATION_CONFIG[user_email]
 
     return {
         "status": "deleted",
@@ -1152,7 +1151,7 @@ def get_current_user(authorization: str = Header(None)) -> str:
 def get_admin_user(authorization: str = Header(None)) -> str:
     """Verify admin permissions"""
     user = get_current_user(authorization)
-    if FAMILY_CONFIG.get(user, {}).get("role") != "parent":
+    if ORGANIZATION_CONFIG.get(user, {}).get("role") != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
     return user
 ```
@@ -1185,8 +1184,19 @@ def get_admin_user(authorization: str = Header(None)) -> str:
 
 ## Integration Instructions
 
-1. Replace the "Custom Code: Family Control Service" section in UNIFIED_PLAN.md with the code above
-2. Replace the "LiteLLM Configuration" section with the updated yaml
-3. Replace the "LibreChat Configuration" section with the updated yaml
-4. Update Docker Compose environment variables to remove OPENROUTER_API_KEY and add OPENAI_API_KEY and ANTHROPIC_API_KEY
-5. Add data export API endpoints to the Admin Control Service for full data portability
+These code examples are referenced in the [IMPLEMENTATION_GUIDE.md](./IMPLEMENTATION_GUIDE.md) for the complete deployment instructions.
+
+### Key Components:
+
+1. **Admin Control Service** - Privacy-aware routing, role-based permissions, multi-modal controls
+2. **LiteLLM Configuration** - Model routing with privacy tiers (Local/Enhanced Cloud/Direct APIs)
+3. **LibreChat Configuration** - User-friendly presets and file upload settings
+4. **Data Export APIs** - Full GDPR-compliant data portability
+
+### Environment Variables:
+
+Remove any OpenRouter references and use direct APIs:
+- `OPENAI_API_KEY` - For direct OpenAI access (optional)
+- `ANTHROPIC_API_KEY` - For direct Anthropic access (optional)
+- `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` - For AWS Bedrock (optional)
+- `AZURE_API_KEY` - For Azure OpenAI (optional)

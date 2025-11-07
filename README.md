@@ -1,43 +1,48 @@
-# Enclave AI - Privacy-First, Self-Hosted LLM Platform
+# Enclave AI
 
-A privacy-focused, self-hosted AI chat system designed for organizations that need both powerful AI capabilities and complete data control. Give your team access to cutting-edge AI while maintaining full administrative oversight and keeping sensitive data local.
+**AI chat platform built for those who value control over privacy, data ownership, and observability**
+
+A self-hosted system that gives organizations powerful AI capabilities while maintaining complete control over their data, costs, and usage.
 
 ## 🎯 What is This?
 
 Enclave AI is a complete platform for organizations that want to:
 
 - 🔒 **Maximize privacy** by running models locally (90% of queries never leave your network)
-- 🛡️ **Protect sensitive data** - PHI, PII, IP, attorney-client privilege stays on-premise
+- 🛡️ **Protect sensitive data** - PII, IP, attorney-client privilege, financial data stays on-premise
 - 📦 **Own your data** - full access, export anytime, zero vendor lock-in
 - 🚚 **Data portability** - export all conversations, analytics, and usage in standard formats
 - 👥 **Manage teams** with role-based permissions and budgets
 - 📊 **Track everything** - usage, costs, content, and privacy metrics
 - 💰 **Control costs** through smart routing between free local models and paid cloud APIs
-- ⚖️ **Maintain compliance** - HIPAA, SOC2, GDPR, FERPA ready
+- ⚖️ **Maintain compliance** - SOC2, GDPR, FERPA ready
 
 ## 🏢 Who Is This For?
 
-### Healthcare Providers 🏥
-- **Therapists & Clinics** - HIPAA-compliant AI assistance, PHI never leaves network
-- **Mental Health Practices** - Session notes, treatment planning, secure and private
-- **Medical Offices** - Patient data stays local, cloud disabled for compliance
+### High Net Worth Individuals & Family Offices 💎
+- **Entrepreneurs & Founders** - Protect deal flow, investment strategies, and business ideas
+- **Family Offices** - Manage wealth, investments, and family matters with complete privacy
+- **Executive Assistance** - AI-powered productivity without exposing sensitive schedules and communications
+
+### Creative Professionals & Studios 🎬
+- **Writers & Screenwriters** - Develop scripts and stories without IP leakage
+- **Production Companies** - Brainstorm concepts, analyze treatments, protect creative IP
+- **Artists & Creators** - Creative assistance while maintaining ownership of ideas
 
 ### Companies & Startups 🏢
 - **Engineering Teams** - Code assistance without IP leakage
-- **Customer Support** - AI agents with data residency control
-- **Research & Development** - Proprietary data stays on-premise
+- **Product Teams** - Strategy discussions and competitive analysis stay private
+- **Research & Development** - Proprietary data and innovations stay on-premise
 
-### Legal Practices ⚖️
+### Legal & Professional Services ⚖️
 - **Law Firms** - Attorney-client privilege maintained, case data stays local
-- **Legal Departments** - Contract analysis without third-party exposure
+- **Consultants** - Client work and strategies protected from third-party exposure
+- **Financial Advisors** - Investment analysis and client data remains confidential
 
-### Educational Institutions 🎓
-- **Schools & Universities** - FERPA compliance, student data protection
-- **Teachers** - Monitor student AI usage, prevent plagiarism
-
-### Families 👨‍👩‍👧‍👦
-- **Parents** - Safe AI access for children with complete oversight
-- **Homeschooling** - Educational AI without privacy concerns
+### Education 🎓
+- **Private Schools** - Student data protection with administrative oversight
+- **Tutors & Educators** - Personalized learning without data collection
+- **Families** - Safe AI access for children with parental controls
 
 ## ✨ Key Features
 
@@ -122,7 +127,7 @@ Enclave AI is a complete platform for organizations that want to:
 ### Tier 1: Local Only (Maximum Privacy) ⭐⭐⭐
 - **Route**: All requests → Ollama on your hardware
 - **Privacy**: Perfect - ZERO data leaves your network
-- **Use for**: PHI, PII, IP, attorney-client privilege, trade secrets
+- **Use for**: PII, IP, attorney-client privilege, trade secrets, financial data
 - **Cost**: Free (hardware + electricity)
 - **Quality**: Excellent for most tasks, great for sensitive work
 
@@ -167,7 +172,7 @@ Enclave AI is a complete platform for organizations that want to:
 
 ### Installation Overview
 
-**Detailed instructions in [UNIFIED_PLAN.md](./UNIFIED_PLAN.md)**
+**Detailed instructions in [IMPLEMENTATION_GUIDE.md](./docs/IMPLEMENTATION_GUIDE.md)**
 
 1. **Week 1: Cloud-Only System**
    - Set up cloud instance (AWS EC2, Azure VM, etc.)
@@ -248,20 +253,20 @@ docker-compose up -d
 
 ## 🎯 Example Configurations
 
-### Healthcare Practice (HIPAA Compliance)
+### Investment Firm (Financial Privacy)
 
 ```python
 ORGANIZATION_CONFIG = {
-    "dr.smith@clinic.com": {
+    "partner@investmentfirm.com": {
         "role": "admin",
-        "privacy_mode": "strict",        # All PHI local only
-        "cloud_allowed": False,          # HIPAA: no cloud
+        "privacy_mode": "strict",        # All deal flow local only
+        "cloud_allowed": False,          # Financial data stays private
         "vision_mode": "local_only",
         "can_review_all_users": True,
         "monthly_budget": 0.00           # Local only = free
     },
-    "therapist@clinic.com": {
-        "role": "provider",
+    "analyst@investmentfirm.com": {
+        "role": "standard",
         "privacy_mode": "strict",
         "cloud_allowed": False,
         "vision_mode": "local_only",
@@ -395,7 +400,6 @@ Real-time visibility into:
 ## 🛡️ Compliance & Security
 
 ### Data Privacy & Ownership
-- ✅ **HIPAA Ready** - PHI stays local, full audit logs
 - ✅ **SOC 2** - Access controls, encryption, monitoring
 - ✅ **GDPR** - Data residency, right to access/export/deletion
 - ✅ **FERPA** - Student data protection (education)
@@ -412,7 +416,7 @@ Real-time visibility into:
 - ✅ **Role-based access control** (RBAC)
 
 ### Privacy Safeguards
-- ✅ **Automatic sensitivity detection** (PII, PHI, secrets → local)
+- ✅ **Automatic sensitivity detection** (PII, financial data, secrets → local)
 - ✅ **No metadata sent to cloud** providers
 - ✅ **Image face detection** (personal photos → local only)
 - ✅ **Configurable data residency** (which cloud, which region)
@@ -440,16 +444,16 @@ Users see friendly names instead of technical model names:
 
 ## 🔄 Data Flow Examples
 
-### Scenario 1: Sensitive Data (Healthcare)
+### Scenario 1: Sensitive Data (Financial)
 ```
-Therapist types session notes
+Analyst discusses investment strategy
     ↓
-Sensitivity detection: "medical", "patient name" detected
+Sensitivity detection: "portfolio", "deal flow" detected
     ↓
 Automatically routes to: Ollama (local)
     ✅ NEVER leaves network
-    ✅ HIPAA compliant
-    ✅ Admin notified: "PHI kept local"
+    ✅ Financial data protected
+    ✅ Admin notified: "Sensitive data kept local"
 ```
 
 ### Scenario 2: Code Review (Company)
@@ -468,7 +472,7 @@ Routes to: Ollama/CodeLlama (local)
 ```
 User: "Analyze this quarterly report..."
     ↓
-Sensitivity check: No PII/PHI detected
+Sensitivity check: No PII/financial data detected
     ↓
 Routes to: AWS Bedrock (Claude 3)
     ✅ Stays in your AWS VPC
