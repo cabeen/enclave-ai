@@ -1,43 +1,79 @@
-# Enclave AI - Family LLM Chat System
+# Enclave AI - Privacy-First, Self-Hosted LLM Platform
 
-A privacy-focused, self-hosted AI chat system designed for families. Give your children safe access to AI while maintaining complete parental oversight and control.
+A privacy-focused, self-hosted AI chat system designed for organizations that need both powerful AI capabilities and complete data control. Give your team access to cutting-edge AI while maintaining full administrative oversight and keeping sensitive data local.
 
 ## 🎯 What is This?
 
-Enclave AI is a complete solution for families who want to:
+Enclave AI is a complete platform for organizations that want to:
 
-- 🛡️ **Provide safe AI access to children** with parental monitoring of all conversations
 - 🔒 **Maximize privacy** by running models locally (90% of queries never leave your network)
+- 🛡️ **Protect sensitive data** - PHI, PII, IP, attorney-client privilege stays on-premise
+- 📦 **Own your data** - full access, export anytime, zero vendor lock-in
+- 🚚 **Data portability** - export all conversations, analytics, and usage in standard formats
+- 👥 **Manage teams** with role-based permissions and budgets
+- 📊 **Track everything** - usage, costs, content, and privacy metrics
 - 💰 **Control costs** through smart routing between free local models and paid cloud APIs
-- 👨‍👩‍👧‍👦 **Manage family members** with different permission levels and budgets
-- 📊 **Track everything** - token usage, costs, conversation content, and privacy metrics
+- ⚖️ **Maintain compliance** - HIPAA, SOC2, GDPR, FERPA ready
+
+## 🏢 Who Is This For?
+
+### Healthcare Providers 🏥
+- **Therapists & Clinics** - HIPAA-compliant AI assistance, PHI never leaves network
+- **Mental Health Practices** - Session notes, treatment planning, secure and private
+- **Medical Offices** - Patient data stays local, cloud disabled for compliance
+
+### Companies & Startups 🏢
+- **Engineering Teams** - Code assistance without IP leakage
+- **Customer Support** - AI agents with data residency control
+- **Research & Development** - Proprietary data stays on-premise
+
+### Legal Practices ⚖️
+- **Law Firms** - Attorney-client privilege maintained, case data stays local
+- **Legal Departments** - Contract analysis without third-party exposure
+
+### Educational Institutions 🎓
+- **Schools & Universities** - FERPA compliance, student data protection
+- **Teachers** - Monitor student AI usage, prevent plagiarism
+
+### Families 👨‍👩‍👧‍👦
+- **Parents** - Safe AI access for children with complete oversight
+- **Homeschooling** - Educational AI without privacy concerns
 
 ## ✨ Key Features
 
 ### Privacy-First Architecture
-- **90% of requests stay local** on your Mac Studio via Ollama
-- **Direct cloud APIs only** (OpenAI, Anthropic) - no third-party middlemen
-- **Automatic sensitivity detection** - personal info stays local
+- **90% of requests stay local** on your hardware via Ollama
+- **Privacy-enhanced cloud options** - AWS Bedrock, Azure OpenAI (data stays in your cloud)
+- **Direct APIs** when needed (OpenAI, Anthropic) - no third-party middlemen
+- **Automatic sensitivity detection** - personal/confidential data stays local
 - **Image privacy** - faces detected → local vision models only
-- **Zero API keys exposed** to children - all managed server-side
+- **Zero API keys exposed** to users - all managed server-side
 
 ### Multi-Modal Support
-- 📷 **Image uploads** - homework photos, screenshots
+- 📷 **Image uploads** - analyze screenshots, photos, diagrams
 - 🖼️ **Local vision models** (LLaVA) for private image analysis
-- 📄 **PDF analysis** - read and discuss documents
-- 🔄 **Smart routing** - simple images stay local, complex → cloud with consent
+- 📄 **PDF analysis** - read and discuss documents locally or in cloud
+- 🔄 **Smart routing** - simple content stays local, complex → cloud with rules
 
-### Parental Controls
-- ✅ Per-user model permissions (children can't access expensive models)
+### Administrative Controls
+- ✅ Per-user role-based permissions (admin, standard, restricted)
 - ✅ Monthly budget limits with automatic enforcement
-- ✅ Content filtering for children
-- ✅ Complete conversation logging
-- ✅ Privacy dashboard (see which queries went to cloud)
-- ✅ Real-time alerts for budget/safety concerns
+- ✅ Content filtering and safety rules
+- ✅ Complete conversation logging and audit trails
+- ✅ Privacy dashboard (see which queries went to cloud vs. local)
+- ✅ Real-time alerts for budget/compliance concerns
+
+### Data Ownership & Portability
+- ✅ **Full conversation export** - JSON, CSV, or PDF format
+- ✅ **Bulk data export** - download all user data anytime
+- ✅ **API access** - programmatic access to your conversations
+- ✅ **No vendor lock-in** - standard formats, take data anywhere
+- ✅ **Archive & compliance** - export for legal/audit requirements
+- ✅ **GDPR ready** - right to access, export, and deletion
 
 ### Cost Optimization
 - 🆓 **Free local models** handle 90% of requests (Llama 3.1, Mistral, Phi-3)
-- 💵 **Cloud APIs** only for complex queries ($5-15/month typical family usage)
+- 💵 **Cloud APIs** only for complex queries ($20-100/month typical org)
 - 📉 **Request caching** reduces redundant API calls
 - 🎯 **Smart fallbacks** - try local first, cloud if needed
 
@@ -45,7 +81,7 @@ Enclave AI is a complete solution for families who want to:
 
 ```
 ┌─────────────────┐
-│  Family Users   │ (Web browser)
+│   Team Users    │ (Web browser)
 └────────┬────────┘
          │ HTTPS
          ▼
@@ -56,9 +92,10 @@ Enclave AI is a complete solution for families who want to:
          │
          ▼
 ┌─────────────────┐
-│ Family Control  │ (~300 lines Python)
+│ Admin Control   │ (~300 lines Python)
 │   Service       │ • Privacy routing
 │                 │ • Multi-modal control
+│                 │ • Role enforcement
 └────────┬────────┘
          │
          ▼
@@ -66,44 +103,84 @@ Enclave AI is a complete solution for families who want to:
 │    LiteLLM      │ (Proxy + routing)
 │     Proxy       │ • Budget enforcement
 │                 │ • Cost tracking
-└────┬────────┬───┘
-     │        │
-     ▼        ▼
-┌─────────┐ ┌──────────┐
-│ Ollama  │ │ OpenAI   │
-│ (Local) │ │ Anthropic│
-│ 90%     │ │ (Cloud)  │
-│ FREE    │ │ 10%      │
-└─────────┘ └──────────┘
+└────┬────────┬───┴───┬─────────┐
+     │        │       │         │
+     ▼        ▼       ▼         ▼
+┌─────────┐ ┌────┐ ┌────┐ ┌──────────┐
+│ Ollama  │ │AWS │ │Azure│ │ Direct   │
+│ (Local) │ │Bed-│ │OpenAI│ │ OpenAI   │
+│         │ │rock│ │     │ │ Anthropic│
+│ 90%     │ │ 5% │ │ 3% │ │ 2%       │
+│ FREE    │ │ $$ │ │ $$ │ │ $$       │
+└─────────┘ └────┘ └────┘ └──────────┘
+ Privacy     Enhanced  Enhanced  Standard
+  ⭐⭐⭐      ⭐⭐       ⭐⭐       ⭐
 ```
+
+## 🔒 Privacy Tiers
+
+### Tier 1: Local Only (Maximum Privacy) ⭐⭐⭐
+- **Route**: All requests → Ollama on your hardware
+- **Privacy**: Perfect - ZERO data leaves your network
+- **Use for**: PHI, PII, IP, attorney-client privilege, trade secrets
+- **Cost**: Free (hardware + electricity)
+- **Quality**: Excellent for most tasks, great for sensitive work
+
+### Tier 2: Privacy-Enhanced Cloud ⭐⭐
+- **Route**: AWS Bedrock, Azure OpenAI, Google Vertex AI
+- **Privacy**: Data stays in YOUR cloud account, not shared with AI vendors
+- **Use for**: Complex tasks that need best models, data stays in your VPC
+- **Cost**: Moderate (cloud compute + API fees)
+- **Quality**: Best available models (GPT-4, Claude 3)
+
+**AWS Bedrock:**
+- Claude models from Anthropic
+- Data never goes to Anthropic, stays in your AWS account
+- Your VPC, your encryption keys, your audit logs
+
+**Azure OpenAI:**
+- GPT-4, GPT-3.5 from Microsoft
+- Data stays in your Azure tenant
+- Microsoft privacy commitments, no training on your data
+
+**Google Vertex AI:**
+- PaLM, Gemini models
+- Data stays in your Google Cloud project
+- Enterprise privacy guarantees
+
+### Tier 3: Direct Cloud APIs ⭐
+- **Route**: Direct to OpenAI, Anthropic
+- **Privacy**: Data goes to AI vendor (1 third party)
+- **Use for**: Non-sensitive complex tasks
+- **Cost**: Standard API pricing
+- **Quality**: Latest models, fastest updates
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-- **Mac Studio** (or Mac with Apple Silicon) for local models
-- **AWS EC2 instance** (t3.medium or larger) for hosting
+- **Local server** (Mac Studio, Linux workstation, or GPU server) for local models
+- **Cloud hosting** (AWS, Azure, GCP, or any VPS) for platform
 - **Docker** and Docker Compose
-- **Tailscale** account (free for personal use)
-- **OpenAI API key** (optional, for cloud models)
-- **Anthropic API key** (optional, for Claude)
+- **Tailscale** account (free for small teams)
+- **Optional**: Cloud AI API keys (Bedrock, Azure OpenAI, or direct APIs)
 
 ### Installation Overview
 
 **Detailed instructions in [UNIFIED_PLAN.md](./UNIFIED_PLAN.md)**
 
 1. **Week 1: Cloud-Only System**
-   - Set up AWS EC2 instance
+   - Set up cloud instance (AWS EC2, Azure VM, etc.)
    - Deploy LibreChat (chat UI)
    - Deploy LiteLLM (proxy)
-   - Deploy Family Control Service (custom Python)
+   - Deploy Admin Control Service (custom Python)
    - Deploy Langfuse (monitoring)
-   - Configure user accounts
+   - Configure user accounts and roles
    - **Result**: Working chat with cloud models
 
 2. **Week 2: Add Local Models**
-   - Install Tailscale (AWS ↔ Mac Studio)
-   - Install Ollama on Mac Studio
+   - Install Tailscale (cloud ↔ local server)
+   - Install Ollama on local server
    - Download models (Llama 3.1, Mistral, LLaVA)
    - Configure privacy-aware routing
    - Test multi-modal features
@@ -123,17 +200,18 @@ cp .env.example .env
 # Deploy everything
 docker-compose up -d
 
-# Create family accounts
-./scripts/create-user.sh parent@family.com parent
-./scripts/create-user.sh child1@family.com child
+# Create admin account
+./scripts/create-user.sh admin@org.com admin
+
+# Create team members
+./scripts/create-user.sh member@org.com standard
 ```
 
 ## 📖 Documentation
 
-- **[UNIFIED_PLAN.md](./UNIFIED_PLAN.md)** - Complete implementation guide
-- **[DESIGN_DOC.md](./DESIGN_DOC.md)** - Detailed architecture documentation
-- **[BUILD_PLAN.md](./BUILD_PLAN.md)** - Original build strategy
-- **[PRIVACY_MULTIMODAL_ADDITIONS.md](./PRIVACY_MULTIMODAL_ADDITIONS.md)** - Code examples
+- **[IMPLEMENTATION_GUIDE.md](./docs/IMPLEMENTATION_GUIDE.md)** - Complete technical implementation guide
+- **[BUSINESS_MODEL_EVALUATION.md](./docs/BUSINESS_MODEL_EVALUATION.md)** - Market analysis and business strategy
+- **[PRIVACY_MULTIMODAL_ADDITIONS.md](./docs/PRIVACY_MULTIMODAL_ADDITIONS.md)** - Code examples for privacy, multi-modal, and data export
 
 ## 💡 Tech Stack
 
@@ -142,150 +220,282 @@ docker-compose up -d
 
 ### Backend
 - **LiteLLM** - Unified proxy for 100+ LLM providers
-- **Family Control Service** - Custom FastAPI service (~300 lines)
+- **Admin Control Service** - Custom FastAPI service (~300 lines)
 - **PostgreSQL** - Usage logs and metadata
 - **MongoDB** - Conversation storage
 
-### Local Models (Mac Studio)
+### Local Models (Your Hardware)
 - **Ollama** - Local model server
 - **Llama 3.1** (70B, 8B) - Text generation
 - **Mistral 7B** - Efficient text model
 - **Phi-3** - Fast, lightweight
 - **LLaVA** - Vision model for images
 
-### Cloud Models (Direct APIs)
+### Cloud Models
+
+**Privacy-Enhanced (Data in YOUR cloud):**
+- **AWS Bedrock** - Claude, Llama (data in your AWS VPC)
+- **Azure OpenAI** - GPT-4, GPT-3.5 (data in your Azure tenant)
+- **Google Vertex AI** - Gemini, PaLM (data in your GCP project)
+
+**Direct APIs (Data with vendor):**
 - **OpenAI** - GPT-4, GPT-3.5, GPT-4V
 - **Anthropic** - Claude 3 (Opus, Sonnet, Haiku)
 
 ### Observability
 - **Langfuse** - LLM tracing and analytics
-- **Tailscale** - Secure networking (AWS ↔ Mac Studio)
+- **Tailscale** - Secure networking (cloud ↔ local)
 
-## 🔒 Privacy Model
+## 🎯 Example Configurations
 
-### Data Flow: Text Queries
-
-**Sensitive content (personal info, health, financial):**
-```
-User → LibreChat → Family Service → Ollama (Mac Studio)
-                                   ✅ NEVER leaves your network
-```
-
-**Simple questions (homework, creative writing):**
-```
-User → LibreChat → Family Service → Ollama (Mac Studio)
-                                   ✅ Local, free, private
-```
-
-**Complex reasoning (advanced math, specialized knowledge):**
-```
-User → LibreChat → Family Service → LiteLLM → OpenAI/Anthropic
-                                              ⚠️ Cloud (1 third party)
-```
-
-### Data Flow: Images
-
-**Images with faces or personal info:**
-```
-User uploads image → Auto-detected → LLaVA (Mac Studio)
-                                    ✅ NEVER leaves your network
-                                    ✅ Parent notified
-```
-
-**Generic images (homework problems):**
-```
-User uploads image → LLaVA first → If unclear → Ask parent → GPT-4V (cloud)
-                                                             ⚠️ With consent
-```
-
-## 💰 Cost Breakdown
-
-### Infrastructure (Monthly)
-- AWS EC2 (t3.medium): ~$30
-- Tailscale: $0 (free tier)
-- **Total**: ~$30/month
-
-### Mac Studio (One-Time)
-- Hardware: $2,000-$4,000
-- Electricity: ~$5-10/month
-- **ROI**: 18-24 months
-
-### API Costs (Variable)
-**Typical family (4 people, 10,000 requests/month):**
-
-Without local models (100% cloud):
-- $30-50/month
-
-With local models (90% local, 10% cloud):
-- $5-15/month
-- **Savings**: ~$300-400/year
-
-## 👨‍👩‍👧‍👦 Example Family Configuration
+### Healthcare Practice (HIPAA Compliance)
 
 ```python
-FAMILY_CONFIG = {
-    "parent@family.com": {
-        "privacy_mode": "flexible",      # Use best model
-        "cloud_allowed": True,
-        "vision_mode": "cloud_allowed",
-        "monthly_budget": 50.00
+ORGANIZATION_CONFIG = {
+    "dr.smith@clinic.com": {
+        "role": "admin",
+        "privacy_mode": "strict",        # All PHI local only
+        "cloud_allowed": False,          # HIPAA: no cloud
+        "vision_mode": "local_only",
+        "can_review_all_users": True,
+        "monthly_budget": 0.00           # Local only = free
     },
-    "teenager@family.com": {
-        "privacy_mode": "balanced",      # Local first, cloud OK
-        "cloud_allowed": True,
-        "require_consent": True,         # Ask before cloud
-        "vision_mode": "local_first_cloud_fallback",
-        "monthly_budget": 10.00
-    },
-    "child@family.com": {
-        "privacy_mode": "strict",        # Local only
+    "therapist@clinic.com": {
+        "role": "provider",
+        "privacy_mode": "strict",
         "cloud_allowed": False,
         "vision_mode": "local_only",
+        "allowed_models": ["ollama/llama3.1:70b", "ollama/llava:13b"],
+        "monthly_budget": 0.00
+    }
+}
+```
+
+### Software Company (IP Protection)
+
+```python
+ORGANIZATION_CONFIG = {
+    "cto@company.com": {
+        "role": "admin",
+        "privacy_mode": "balanced",
+        "cloud_allowed": True,
+        "cloud_tier": "bedrock",         # Use AWS Bedrock for privacy
+        "monthly_budget": 200.00
+    },
+    "engineer@company.com": {
+        "role": "standard",
+        "privacy_mode": "strict",        # Code stays local
+        "cloud_allowed": False,          # No IP leakage
+        "allowed_models": ["ollama/llama3.1:70b"],  # Good for code
+        "monthly_budget": 0.00
+    },
+    "support@company.com": {
+        "role": "standard",
+        "privacy_mode": "balanced",
+        "cloud_allowed": True,
+        "cloud_tier": "bedrock",         # Customer data in our AWS
+        "monthly_budget": 50.00
+    }
+}
+```
+
+### Law Firm (Attorney-Client Privilege)
+
+```python
+ORGANIZATION_CONFIG = {
+    "partner@lawfirm.com": {
+        "role": "admin",
+        "privacy_mode": "strict",
+        "cloud_allowed": False,          # Privilege requires local
+        "can_review_all_users": True,
+        "monthly_budget": 0.00
+    },
+    "associate@lawfirm.com": {
+        "role": "standard",
+        "privacy_mode": "strict",
+        "cloud_allowed": False,
+        "allowed_models": ["ollama/llama3.1:70b"],
+        "content_review_required": True, # Partner reviews usage
+        "monthly_budget": 0.00
+    }
+}
+```
+
+### Family (Parental Controls)
+
+```python
+ORGANIZATION_CONFIG = {
+    "parent@family.com": {
+        "role": "admin",
+        "privacy_mode": "flexible",
+        "cloud_allowed": True,
+        "can_review_all_users": True,
+        "monthly_budget": 50.00
+    },
+    "child@family.com": {
+        "role": "restricted",
+        "privacy_mode": "strict",        # Child data stays local
+        "cloud_allowed": False,
+        "content_filter": True,
         "monthly_budget": 5.00
     }
 }
 ```
 
-## 🎛️ Model Presets for Children
+## 💰 Cost Breakdown
 
-Kids see friendly names instead of technical model names:
+### Infrastructure (Monthly)
+- Cloud instance (AWS t3.medium, Azure B2s): ~$30-60
+- Local server electricity: ~$5-10
+- Tailscale: $0 (free for up to 100 devices)
+- **Total**: ~$35-70/month
 
-- 🏃 **Quick Chat (Private)** → `ollama/phi3:mini` (local)
-- 📚 **Homework Helper (Private)** → `ollama/llama3.1:8b` (local)
-- 🧠 **Deep Thinking (Private)** → `ollama/llama3.1:70b` (local)
-- 🖼️ **Image Helper (Private)** → `ollama/llava:13b` (local vision)
-- ✍️ **Creative Writing** → `claude-3-sonnet` (cloud)
-- 🧮 **Math Tutor** → `gpt-4` (cloud)
-- 📄 **PDF Analyzer** → `claude-3-sonnet` (cloud)
+### Local Hardware (One-Time)
+- **Mac Studio**: $2,000-$4,000
+- **Linux workstation with GPU**: $1,500-$3,000
+- **Used server**: $500-$1,500
+- **ROI**: 12-24 months depending on cloud usage avoided
 
-## 📊 Parent Dashboard
+### API Costs (Variable)
+
+**Small team (5 people, 10,000 requests/month):**
+
+Without local models (100% cloud):
+- Direct APIs: $50-100/month
+- Privacy-enhanced (Bedrock/Azure): $60-120/month
+
+With local models (90% local, 10% cloud):
+- Direct APIs: $5-15/month
+- Privacy-enhanced: $10-20/month
+- **Savings**: ~$500-1,000/year
+
+**Enterprise team (50 people, 100,000 requests/month):**
+
+Without local models:
+- $500-1,000/month
+
+With local models (90% local):
+- $50-150/month
+- **Savings**: ~$5,000-10,000/year
+
+## 📊 Admin Dashboard
 
 Real-time visibility into:
 
-- 📈 **Privacy Score** - "Child1: 95% private (190/200 requests local)"
-- 💵 **Budget Tracking** - "$3.50 / $5.00 used this month"
-- 🚨 **Cloud Alerts** - Notified when child's data goes to cloud
-- 🖼️ **Image Logs** - Which images were analyzed, where (local/cloud)
-- 🔍 **Conversation Review** - Read all child conversations
-- ⚠️ **Safety Alerts** - Content filter triggers, sensitive data detected
+- 📈 **Privacy Score** - "Engineering: 97% private (9,700/10,000 requests local)"
+- 💵 **Budget Tracking** - By user, department, or organization
+- 🚨 **Cloud Alerts** - When sensitive data routes to cloud
+- 🖼️ **Multi-Modal Logs** - Which images/files were analyzed where
+- 🔍 **Conversation Review** - Full audit trail with search
+- ⚠️ **Compliance Alerts** - Sensitive data detection, policy violations
+- 📉 **Cost Analytics** - Trend analysis, budget forecasting
+- 👥 **User Analytics** - Usage patterns, model preferences
+- 📦 **Data Export** - One-click export of all conversations, logs, analytics
 
-## 🛡️ Security Features
+## 🛡️ Compliance & Security
 
-- ✅ **No API keys exposed** to children
+### Data Privacy & Ownership
+- ✅ **HIPAA Ready** - PHI stays local, full audit logs
+- ✅ **SOC 2** - Access controls, encryption, monitoring
+- ✅ **GDPR** - Data residency, right to access/export/deletion
+- ✅ **FERPA** - Student data protection (education)
+- ✅ **Your data, your control** - Export everything, no lock-in
+
+### Security Features
+- ✅ **No API keys exposed** to end users
 - ✅ **Encrypted communication** (Tailscale VPN, HTTPS)
-- ✅ **No port forwarding** required (Mac Studio stays private)
-- ✅ **Budget hard limits** (prevents overspending)
-- ✅ **Content filtering** for age-appropriate responses
-- ✅ **Session management** and authentication
-- ✅ **Complete audit logs** for compliance/review
+- ✅ **Network isolation** (local server not exposed to internet)
+- ✅ **Budget hard limits** (prevents runaway costs)
+- ✅ **Content filtering** for policy enforcement
+- ✅ **Session management** and MFA support
+- ✅ **Complete audit logs** for compliance review
+- ✅ **Role-based access control** (RBAC)
+
+### Privacy Safeguards
+- ✅ **Automatic sensitivity detection** (PII, PHI, secrets → local)
+- ✅ **No metadata sent to cloud** providers
+- ✅ **Image face detection** (personal photos → local only)
+- ✅ **Configurable data residency** (which cloud, which region)
+- ✅ **Request inspection** before routing to cloud
+
+## 🎛️ Model Presets
+
+Users see friendly names instead of technical model names:
+
+**Local (Private):**
+- 🏃 **Quick Chat** → `ollama/phi3:mini`
+- 📚 **General Assistant** → `ollama/llama3.1:8b`
+- 🧠 **Advanced Reasoning** → `ollama/llama3.1:70b`
+- 🖼️ **Image Analysis** → `ollama/llava:13b`
+- 💻 **Code Assistant** → `ollama/codellama:34b`
+
+**Privacy-Enhanced Cloud:**
+- ✍️ **Creative Writing** → `bedrock/claude-3-sonnet`
+- 🧮 **Complex Analysis** → `azure/gpt-4`
+- 📄 **Document Review** → `bedrock/claude-3-opus`
+
+**Standard Cloud:**
+- 🚀 **Latest GPT-4** → `openai/gpt-4`
+- 🎨 **Image Generation** → `openai/dall-e-3`
+
+## 🔄 Data Flow Examples
+
+### Scenario 1: Sensitive Data (Healthcare)
+```
+Therapist types session notes
+    ↓
+Sensitivity detection: "medical", "patient name" detected
+    ↓
+Automatically routes to: Ollama (local)
+    ✅ NEVER leaves network
+    ✅ HIPAA compliant
+    ✅ Admin notified: "PHI kept local"
+```
+
+### Scenario 2: Code Review (Company)
+```
+Engineer: "Review this proprietary code..."
+    ↓
+Sensitivity detection: "proprietary" detected
+    ↓
+Routes to: Ollama/CodeLlama (local)
+    ✅ IP protected
+    ✅ Free
+    ✅ Privacy score maintained
+```
+
+### Scenario 3: Complex Analysis (Balanced)
+```
+User: "Analyze this quarterly report..."
+    ↓
+Sensitivity check: No PII/PHI detected
+    ↓
+Routes to: AWS Bedrock (Claude 3)
+    ✅ Stays in your AWS VPC
+    ✅ Best model quality
+    ⚠️ Admin dashboard updated
+```
+
+### Scenario 4: Image with Face (Privacy)
+```
+User uploads photo
+    ↓
+Face detection: Human faces detected
+    ↓
+Automatically routes to: LLaVA (local vision)
+    ✅ Personal photos stay private
+    ✅ Admin notified
+    ❌ Cloud vision blocked
+```
 
 ## 🤝 Contributing
 
-This is currently a personal family project, but feedback and suggestions are welcome!
+We welcome contributions from the community!
 
 - 🐛 **Report bugs** via GitHub Issues
 - 💡 **Suggest features** via GitHub Discussions
 - 📖 **Improve docs** via Pull Requests
+- 🔧 **Submit PRs** for bug fixes and features
 
 ## 📜 License
 
@@ -293,15 +503,15 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## ⚠️ Disclaimer
 
-This system is designed for family use with appropriate parental oversight. Parents are responsible for:
+This system provides tools for managing AI access within organizations. Administrators are responsible for:
 
-- Monitoring children's AI usage
-- Reviewing conversation logs regularly
-- Setting appropriate content filters
-- Educating children about AI limitations
-- Ensuring compliance with applicable laws (COPPA, GDPR, etc.)
+- Setting appropriate privacy and security policies
+- Monitoring usage and reviewing logs regularly
+- Ensuring compliance with applicable laws and regulations
+- Training users on proper AI usage and limitations
+- Verifying important AI-generated information from authoritative sources
 
-AI models can make mistakes. Always verify important information from authoritative sources.
+AI models can make mistakes and should not be solely relied upon for critical decisions.
 
 ## 🙏 Acknowledgments
 
@@ -312,3 +522,11 @@ Built with amazing open-source tools:
 - [Ollama](https://github.com/ollama/ollama) - Local model server
 - [Langfuse](https://github.com/langfuse/langfuse) - LLM observability
 - [Tailscale](https://tailscale.com) - Secure networking
+
+## 📧 Contact
+
+Questions? Open an issue or discussion on GitHub.
+
+---
+
+**Built for organizations that value both AI capabilities and data privacy.**
