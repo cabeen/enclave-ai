@@ -8,21 +8,21 @@ A self-hosted system that gives organizations powerful AI capabilities while mai
 
 Enclave AI is a complete platform for organizations that want to:
 
-- 🔒 **Maximize privacy** by running models locally (90% of queries never leave your network)
+- 🔒 **Maximize privacy** by running models locally or in your own cloud
 - 🛡️ **Protect sensitive data** - PII, IP, attorney-client privilege, financial data stays on-premise
 - 📦 **Own your data** - full access, export anytime, zero vendor lock-in
-- 🚚 **Data portability** - export all conversations, analytics, and usage in standard formats
-- 👥 **Manage teams** with role-based permissions and budgets
+- 🚚 **Data portability** - import and export all conversations, analytics, and usage in standard formats
+- 👥 **Manage teams** with role-based permissions and budgets within your organization
 - 📊 **Track everything** - usage, costs, content, and privacy metrics
-- 💰 **Control costs** through smart routing between free local models and paid cloud APIs
-- ⚖️ **Maintain compliance** - SOC2, GDPR, FERPA ready
+- 💰 **Control costs** through smart routing between free local models, second and third party cloud APIs
 
 ## 🏢 Who Is This For?
 
-### High Net Worth Individuals & Family Offices 💎
+### High-Profile Individuals & Family Offices 💎
 - **Entrepreneurs & Founders** - Protect deal flow, investment strategies, and business ideas
-- **Family Offices** - Manage wealth, investments, and family matters with complete privacy
+- **Public Figures and Celebrities** - Reduce your public risk profile and protect sensitive matters
 - **Executive Assistance** - AI-powered productivity without exposing sensitive schedules and communications
+- **Family Offices** - Manage wealth, investments, and family matters with complete privacy
 
 ### Creative Professionals & Studios 🎬
 - **Writers & Screenwriters** - Develop scripts and stories without IP leakage
@@ -111,15 +111,15 @@ Enclave AI is a complete platform for organizations that want to:
 └────┬────────┬───┴───┬─────────┐
      │        │       │         │
      ▼        ▼       ▼         ▼
-┌─────────┐ ┌────┐ ┌────┐ ┌──────────┐
-│ Ollama  │ │AWS │ │Azure│ │ Direct   │
-│ (Local) │ │Bed-│ │OpenAI│ │ OpenAI   │
-│         │ │rock│ │     │ │ Anthropic│
-│ 90%     │ │ 5% │ │ 3% │ │ 2%       │
-│ FREE    │ │ $$ │ │ $$ │ │ $$       │
-└─────────┘ └────┘ └────┘ └──────────┘
- Privacy     Enhanced  Enhanced  Standard
-  ⭐⭐⭐      ⭐⭐       ⭐⭐       ⭐
+┌───────────┐ ┌────────┐ ┌───────┐ ┌───────────────┐
+│ Local LLM │ │AWS     │ │Azure  │ │ Major Cloud   │
+│ (OLama )  │ │Bedrock │ │OpenAI │ │ LLM Providers │
+│           │ │        │ │       │ │               │
+│ 90%       │ │ 5%     │ │ 3%    │ │ 2%            │
+│ FREE      │ │ $$     │ │ $$    │ │ $$            │
+└───────────┘ └────────┘ └───────┘ └───────────────┘
+ Premium       Enhanced   Enhanced  Standard
+  ⭐⭐⭐        ⭐⭐        ⭐⭐       ⭐
 ```
 
 ## 🔒 Privacy Tiers
@@ -529,8 +529,6 @@ Built with amazing open-source tools:
 
 ## 📧 Contact
 
-Questions? Open an issue or discussion on GitHub.
+Questions? Email ryan@saturnatech.com
 
 ---
-
-**Built for organizations that value both AI capabilities and data privacy.**
