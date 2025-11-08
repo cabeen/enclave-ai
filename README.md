@@ -1,5 +1,9 @@
 # Enclave AI
 
+<p align="center">
+  <img src="docs/logo-alpha.png" alt="Enclave AI Logo" width="200"/>
+</p>
+
 **AI chat platform built for those who value control over privacy, data ownership, and observability**
 
 A self-hosted system that gives organizations powerful AI capabilities while maintaining complete control over their data, costs, and usage.
