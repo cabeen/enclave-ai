@@ -405,6 +405,9 @@ EOF
 COMMAND=${1:-}
 
 case "$COMMAND" in
+    # Setup
+    setup)      cmd_setup ;;
+
     # Infrastructure
     init)       cmd_init ;;
     plan)       cmd_plan ;;
