@@ -126,43 +126,69 @@ Enclave AI is a complete platform for organizations that want to:
   ⭐⭐⭐           ⭐⭐                ⭐
 ```
 
-## 🔒 Privacy Tiers
+## 🔒 Data Sharing Model
 
-### Tier 1: First-party AI (Maximum Privacy) ⭐⭐⭐
-- **Route**: All requests → Ollama on your hardware
+### First-Party AI (On Your Hardware) ⭐⭐⭐
+**Zero data sharing** - Everything stays on your infrastructure
+
+- **Route**: Ollama on your hardware
+- **Who sees your data**: Only you
 - **Privacy**: Perfect - ZERO data leaves your network
 - **Use for**: PII, IP, attorney-client privilege, trade secrets, financial data
 - **Cost**: Free (hardware + electricity)
 - **Quality**: Excellent for most tasks, great for sensitive work
 
-### Tier 2: Second-party AI (Improved Privacy) ⭐⭐
+**How it works:**
+- Models run on your Mac Studio, workstation, or server
+- 100% local processing - no internet connection required for inference
+- Complete control over model selection and updates
+- Perfect for GDPR, attorney-client privilege, financial data
+
+### Second-Party AI (In Your Cloud Account) ⭐⭐
+**Controlled sharing** - Runs in your cloud, AI vendor can't access your data
+
 - **Route**: AWS Bedrock, Azure OpenAI, Google Vertex AI
-- **Privacy**: Data stays in YOUR cloud account, not shared with AI vendors
-- **Use for**: Complex tasks that need best models, data stays in your VPC
-- **Cost**: Moderate (cloud compute + API fees)
+- **Who sees your data**: Only you (not the AI vendor)
+- **Privacy**: Data stays in YOUR cloud account, not shared with AI companies
+- **Use for**: Complex tasks needing best models, with data residency control
+- **Cost**: Moderate (your cloud costs + model fees)
 - **Quality**: Best available models (GPT-4, Claude 3)
 
+**How it works:**
+
 **AWS Bedrock:**
-- Claude models from Anthropic
+- Claude models from Anthropic run in your AWS VPC
 - Data never goes to Anthropic, stays in your AWS account
 - Your VPC, your encryption keys, your audit logs
+- Anthropic cannot access your conversations or data
 
 **Azure OpenAI:**
-- GPT-4, GPT-3.5 from Microsoft
-- Data stays in your Azure tenant
+- GPT-4, GPT-3.5 run in your Azure tenant
+- Data stays in your Azure subscription
 - Microsoft privacy commitments, no training on your data
+- OpenAI cannot access your data
 
 **Google Vertex AI:**
-- PaLM, Gemini models
-- Data stays in your Google Cloud project
+- PaLM, Gemini models in your Google Cloud project
+- Data stays in your GCP environment
 - Enterprise privacy guarantees
+- Google AI doesn't train on your data
 
-### Tier 3: Third-party AI (Basic Privacy) ⭐
-- **Route**: Direct to OpenAI, Anthropic
-- **Privacy**: Data goes to AI vendor (1 third party)
-- **Use for**: Non-sensitive complex tasks
+### Third-Party AI (Direct to Providers) ⭐
+**Standard sharing** - AI vendor processes your requests
+
+- **Route**: Direct to OpenAI, Anthropic APIs
+- **Who sees your data**: The AI vendor (e.g., OpenAI, Anthropic)
+- **Privacy**: Data goes to provider (but NOT used for training with Enterprise APIs)
+- **Use for**: Non-sensitive tasks, latest features
 - **Cost**: Standard API pricing
 - **Quality**: Latest models, fastest updates
+
+**How it works:**
+- Your data is sent to AI provider's infrastructure
+- Processed by their models in their data centers
+- Enterprise API agreements: data not used for model training
+- Suitable for non-sensitive workloads where you trust the provider
 
 ## 🚀 Quick Start
 
