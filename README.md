@@ -64,7 +64,7 @@ Enclave AI is a complete platform for organizations that want to:
 - 📄 **PDF analysis** - read and discuss documents locally or in cloud
 - 🔄 **Smart routing** - simple content stays local, complex → cloud with rules
 
-### Administrative Controls
+### Administrative Controls & Observability
 - ✅ Per-user role-based permissions (admin, standard, restricted)
 - ✅ Monthly budget limits with automatic enforcement
 - ✅ Content filtering and safety rules
