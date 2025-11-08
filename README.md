@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/logo-clean.png" alt="Enclave AI Logo" width="200"/>
+  <img src="media/logo-clean.png" alt="Enclave AI Logo" width="300"/>
 </p>
 
 # Enclave AI
