@@ -61,6 +61,15 @@ check_infrastructure() {
 }
 
 #################################
+# Setup & Prerequisites
+#################################
+
+cmd_setup() {
+    info "Running AWS setup verification..."
+    bash "$SCRIPTS_DIR/setup-aws.sh"
+}
+
+#################################
 # Infrastructure Management
 #################################
 
@@ -339,6 +348,9 @@ Enclave AI - Main CLI Interface
 USAGE:
     ./main.sh <command> [options]
 
+SETUP & PREREQUISITES:
+    setup           Verify AWS credentials and create initial config
+
 INFRASTRUCTURE MANAGEMENT:
     init            Initialize Terraform
     plan            Plan infrastructure changes
@@ -365,6 +377,7 @@ DEVELOPMENT:
 
 EXAMPLES:
     # Initial setup
+    ./main.sh setup  # Verify AWS, create config
     ./main.sh init
     ./main.sh plan
     ./main.sh apply
