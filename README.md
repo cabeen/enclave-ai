@@ -4,9 +4,9 @@
 
 # Enclave AI
 
-**AI chat platform built for those who value control over privacy, data ownership, and observability**
+**The AI chat platform built for those who value control over privacy, data ownership, and observability**
 
-A self-hosted system that gives organizations powerful AI capabilities while maintaining complete control over their data, costs, and usage.
+A self-hosted system that gives organizations powerful AI capabilities while maintaining complete control over how their data is shared with providers, how you can use your context data, how your organization is utilizing AI, and what impact it is making on your work.
 
 ## 🎯 What is This?
 
