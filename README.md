@@ -1,8 +1,8 @@
-# Enclave AI
-
 <p align="center">
-  <img src="docs/logo-alpha.png" alt="Enclave AI Logo" width="200"/>
+  <img src="media/logo-alpha.png" alt="Enclave AI Logo" width="200"/>
 </p>
+
+# Enclave AI
 
 **AI chat platform built for those who value control over privacy, data ownership, and observability**
 
