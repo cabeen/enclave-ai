@@ -1,0 +1,134 @@
+version: '3.8'
+
+services:
+  # LibreChat - Chat UI
+  librechat:
+    image: ghcr.io/danny-avila/librechat:latest
+    container_name: librechat
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongodb
+      - admin-service
+    environment:
+      - MONGO_URI=${MONGO_URI}
+      - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
+      - CUSTOM_API_KEY=${INTERNAL_API_KEY}
+    volumes:
+      - ./librechat.yaml:/app/librechat.yaml:ro
+      - librechat-data:/app/client/public
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # MongoDB for LibreChat
+  mongodb:
+    image: mongo:6
+    container_name: mongodb
+    volumes:
+      - /mnt/data/mongodb:/data/db
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # Admin Control Service
+  admin-service:
+    build: ./services/admin-control
+    container_name: admin-service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - litellm
+      - langfuse-server
+    environment:
+      - LITELLM_URL=http://litellm:4000
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - LANGFUSE_HOST=http://langfuse-server:3000
+      - PARENT_ALERT_WEBHOOK=${PARENT_ALERT_WEBHOOK}
+      - ADMIN_ALERT_WEBHOOK=${ADMIN_ALERT_WEBHOOK}
+      - MONGO_URI=${MONGO_URI}
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # LiteLLM Proxy
+  litellm:
+    image: ghcr.io/berriai/litellm:latest
+    container_name: litellm
+    ports:
+      - "4000:4000"
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION}
+      - AZURE_API_KEY=${AZURE_API_KEY}
+      - AZURE_API_BASE=${AZURE_API_BASE}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - OLLAMA_HOST=${OLLAMA_HOST}
+    volumes:
+      - ./litellm-config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--detailed_debug"]
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # PostgreSQL for LiteLLM + metadata
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - /mnt/data/postgres:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # Redis for caching
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # Langfuse - Observability
+  langfuse-server:
+    image: langfuse/langfuse:latest
+    container_name: langfuse-server
+    ports:
+      - "3001:3000"
+    depends_on:
+      - postgres
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/langfuse
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - NEXTAUTH_URL=http://localhost:3001
+      - SALT=${SALT}
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+volumes:
+  librechat-data:
+
+networks:
+  enclave-network:
+    driver: bridge

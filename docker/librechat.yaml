@@ -1,0 +1,116 @@
+# LibreChat Configuration for Enclave AI
+
+version: 1.0.9
+
+# Disable public registration - admin creates accounts only
+registration:
+  enabled: false
+  allowedDomains: []
+
+# Custom endpoint pointing to Admin Control Service
+endpoints:
+  custom:
+    - name: "EnclaveAI"
+      apiKey: "${INTERNAL_API_KEY}"
+      baseURL: "http://admin-service:8000/v1"
+
+      # Available models
+      models:
+        default:
+          # Local text models
+          - "ollama/phi3:mini"
+          - "ollama/mistral:7b"
+          - "ollama/llama3.1:8b"
+          - "ollama/llama3.1:70b"
+
+          # Local vision models
+          - "ollama/llava:13b"
+
+          # Cloud text models (direct APIs)
+          - "gpt-3.5-turbo"
+          - "gpt-4"
+          - "claude-3-sonnet-20240229"
+          - "claude-3-opus-20240229"
+
+          # Cloud vision models
+          - "gpt-4-vision-preview"
+
+      titleConvo: true
+      titleMethod: "completion"
+      titleModel: "ollama/phi3:mini"  # Use local for title generation
+      summarize: false
+      forcePrompt: false
+      modelDisplayLabel: "Enclave AI"
+
+      # Multi-modal configuration
+      imageDetail: "auto"
+
+      # File upload settings
+      fileConfig:
+        endpoints:
+          assistants:
+            fileLimit: 5
+            fileSizeLimit: 20  # MB
+            totalSizeLimit: 50  # MB total
+            supportedMimeTypes:
+              - "image/jpeg"
+              - "image/png"
+              - "image/gif"
+              - "image/webp"
+              - "application/pdf"
+              - "text/plain"
+              - "text/markdown"
+
+        serverFileSizeLimit: 100  # MB
+        avatarSizeLimit: 2  # MB
+
+# Model presets for easy access
+modelPresets:
+  # Text models
+  - title: "Quick Chat (Private)"
+    model: "ollama/phi3:mini"
+    description: "Fast local responses for simple questions"
+    endpoint: "EnclaveAI"
+
+  - title: "Standard Chat (Private)"
+    model: "ollama/llama3.1:8b"
+    description: "Local model for general tasks"
+    endpoint: "EnclaveAI"
+
+  - title: "Advanced Reasoning (Private)"
+    model: "ollama/llama3.1:70b"
+    description: "Most powerful local model"
+    endpoint: "EnclaveAI"
+
+  - title: "GPT-3.5 Turbo"
+    model: "gpt-3.5-turbo"
+    description: "Fast cloud model for complex tasks"
+    endpoint: "EnclaveAI"
+
+  - title: "GPT-4"
+    model: "gpt-4"
+    description: "Most capable OpenAI model"
+    endpoint: "EnclaveAI"
+
+  - title: "Claude 3 Sonnet"
+    model: "claude-3-sonnet-20240229"
+    description: "Balanced Anthropic model"
+    endpoint: "EnclaveAI"
+
+  # Vision models
+  - title: "Image Analysis (Private)"
+    model: "ollama/llava:13b"
+    description: "Analyze images locally"
+    endpoint: "EnclaveAI"
+
+  - title: "GPT-4 Vision"
+    model: "gpt-4-vision-preview"
+    description: "Best image understanding (cloud)"
+    endpoint: "EnclaveAI"
+
+# Interface customization
+interface:
+  privacyPolicy:
+    externalUrl: "https://enclave.ai/privacy"
+  termsOfService:
+    externalUrl: "https://enclave.ai/terms"

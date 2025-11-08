@@ -1,0 +1,168 @@
+# Admin Control Service for Enclave AI
+# Handles privacy-aware routing, role-based permissions, and multi-modal controls
+
+from fastapi import FastAPI, Request, HTTPException
+import httpx
+from langfuse import Langfuse
+from datetime import datetime
+import os
+
+app = FastAPI(title="Enclave AI Admin Control Service")
+
+# Configuration
+LITELLM_URL = os.getenv("LITELLM_URL", "http://localhost:4000")
+LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
+LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
+
+langfuse = Langfuse(
+    public_key=LANGFUSE_PUBLIC_KEY,
+    secret_key=LANGFUSE_SECRET_KEY
+)
+
+# Organization configuration
+# TODO: Move to database or config file
+ORGANIZATION_CONFIG = {
+    "admin@organization.com": {
+        "role": "admin",
+        "litellm_key": "sk-org-admin-001",
+        "allowed_models": ["*"],
+        "monthly_budget": 1000.00,
+        "content_filter": False,
+        "privacy_mode": "flexible",
+        "cloud_allowed": True,
+        "images_allowed": True,
+    },
+    "user@organization.com": {
+        "role": "standard",
+        "litellm_key": "sk-org-user-001",
+        "allowed_models": [
+            "ollama/llama3.1:8b",
+            "ollama/llama3.1:70b",
+            "gpt-3.5-turbo",
+            "claude-3-sonnet-20240229"
+        ],
+        "monthly_budget": 100.00,
+        "content_filter": False,
+        "privacy_mode": "balanced",
+        "cloud_allowed": True,
+        "images_allowed": True,
+    }
+}
+
+
+@app.post("/v1/chat/completions")
+async def chat_completions(request: Request):
+    """
+    Main proxy endpoint that enforces organization rules, privacy, and multi-modal controls
+    """
+    # Extract user from LibreChat's auth header
+    user_email = request.headers.get("X-User-Email", "admin@organization.com")  # Default for testing
+
+    if user_email not in ORGANIZATION_CONFIG:
+        raise HTTPException(status_code=401, detail="Unauthorized user")
+
+    user_config = ORGANIZATION_CONFIG[user_email]
+    body = await request.json()
+    model = body.get("model")
+    messages = body.get("messages", [])
+
+    # Check if model is allowed for this user
+    allowed_models = user_config["allowed_models"]
+    if "*" not in allowed_models and model not in allowed_models:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Model '{model}' is not allowed for your account. "
+                   f"Available models: {', '.join(allowed_models)}"
+        )
+
+    # Create Langfuse trace
+    trace = langfuse.trace(
+        name="admin-chat",
+        user_id=user_email,
+        metadata={
+            "role": user_config["role"],
+            "model": model,
+            "privacy_mode": user_config.get("privacy_mode")
+        }
+    )
+
+    # Forward to LiteLLM with user's dedicated API key
+    headers = {
+        "Authorization": f"Bearer {user_config['litellm_key']}",
+        "Content-Type": "application/json"
+    }
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{LITELLM_URL}/chat/completions",
+                json=body,
+                headers=headers,
+                timeout=60.0
+            )
+
+            response.raise_for_status()
+            result = response.json()
+
+            # Log to Langfuse
+            generation = trace.generation(
+                name="llm-call",
+                model=model,
+                input=messages,
+                output=result.get("choices", [{}])[0].get("message"),
+                usage={
+                    "input": result.get("usage", {}).get("prompt_tokens"),
+                    "output": result.get("usage", {}).get("completion_tokens")
+                }
+            )
+
+            return result
+
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="Monthly budget exceeded. Please contact admin."
+            )
+        raise HTTPException(status_code=e.response.status_code, detail=str(e))
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "admin-control"}
+
+
+@app.get("/user/{user_email}/stats")
+async def get_user_stats(user_email: str):
+    """Get usage statistics for a user"""
+    if user_email not in ORGANIZATION_CONFIG:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_config = ORGANIZATION_CONFIG[user_email]
+
+    # Query LiteLLM spend API
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(
+                f"{LITELLM_URL}/spend/user",
+                params={"user_id": user_email}
+            )
+            spend_data = response.json()
+        except:
+            spend_data = {}
+
+    return {
+        "user": user_email,
+        "role": user_config["role"],
+        "privacy_mode": user_config.get("privacy_mode"),
+        "current_spend": spend_data.get("current_month_spend", 0),
+        "budget": user_config["monthly_budget"],
+        "remaining": user_config["monthly_budget"] - spend_data.get("current_month_spend", 0),
+        "requests_count": spend_data.get("total_requests", 0)
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

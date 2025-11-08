@@ -1,0 +1,113 @@
+# LiteLLM Configuration for Enclave AI
+# Privacy-focused configuration with direct APIs
+
+model_list:
+  # ===== LOCAL MODELS (Mac Studio via Tailscale) =====
+  # Configure OLLAMA_HOST in .env file
+  - model_name: ollama/llama3.1:70b
+    litellm_params:
+      model: ollama/llama3.1:70b
+      api_base: ${OLLAMA_HOST}
+
+  - model_name: ollama/llama3.1:8b
+    litellm_params:
+      model: ollama/llama3.1:8b
+      api_base: ${OLLAMA_HOST}
+
+  - model_name: ollama/mistral:7b
+    litellm_params:
+      model: ollama/mistral:7b
+      api_base: ${OLLAMA_HOST}
+
+  - model_name: ollama/phi3:mini
+    litellm_params:
+      model: ollama/phi3:mini
+      api_base: ${OLLAMA_HOST}
+
+  # Vision models (local)
+  - model_name: ollama/llava:13b
+    litellm_params:
+      model: ollama/llava:13b
+      api_base: ${OLLAMA_HOST}
+      supports_vision: true
+
+  # ===== CLOUD MODELS (Direct APIs) =====
+  # OpenAI - Direct connection
+  - model_name: gpt-4
+    litellm_params:
+      model: gpt-4
+      api_key: ${OPENAI_API_KEY}
+
+  - model_name: gpt-3.5-turbo
+    litellm_params:
+      model: gpt-3.5-turbo
+      api_key: ${OPENAI_API_KEY}
+
+  - model_name: gpt-4-vision-preview
+    litellm_params:
+      model: gpt-4-vision-preview
+      api_key: ${OPENAI_API_KEY}
+      supports_vision: true
+
+  # Anthropic - Direct connection
+  - model_name: claude-3-opus-20240229
+    litellm_params:
+      model: claude-3-opus-20240229
+      api_key: ${ANTHROPIC_API_KEY}
+      supports_vision: true
+
+  - model_name: claude-3-sonnet-20240229
+    litellm_params:
+      model: claude-3-sonnet-20240229
+      api_key: ${ANTHROPIC_API_KEY}
+      supports_vision: true
+
+general_settings:
+  master_key: ${LITELLM_MASTER_KEY}
+  database_url: ${DATABASE_URL}
+
+  # Langfuse integration
+  success_callback: ["langfuse"]
+  langfuse_public_key: ${LANGFUSE_PUBLIC_KEY}
+  langfuse_secret_key: ${LANGFUSE_SECRET_KEY}
+  langfuse_host: http://langfuse-server:3000
+
+  # Router settings
+  router_settings:
+    routing_strategy: "latency-based-routing"
+    enable_pre_call_checks: true
+    allowed_fails: 3
+    cooldown_time: 60
+    num_retries: 2
+
+  # Caching for cost reduction
+  cache: true
+  cache_params:
+    type: redis
+    host: redis
+    port: 6379
+    ttl: 3600
+
+  # Cost tracking per API key
+  litellm_settings:
+    track_cost_per_key: true
+    cost_tracking: true
+
+# Per-API-key budgets
+api_key_config:
+  sk-org-admin-001:
+    user_id: "admin@organization.com"
+    max_budget: 1000.00
+    budget_duration: "30d"
+    models: ["*"]
+
+  sk-org-user-001:
+    user_id: "user@organization.com"
+    max_budget: 100.00
+    budget_duration: "30d"
+    models:
+      - "ollama/llama3.1:8b"
+      - "ollama/llama3.1:70b"
+      - "ollama/mistral:7b"
+      - "gpt-3.5-turbo"
+      - "claude-3-sonnet-20240229"
