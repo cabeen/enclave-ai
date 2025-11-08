@@ -112,30 +112,30 @@ Enclave AI is a complete platform for organizations that want to:
 │    LiteLLM      │ (Proxy + routing)
 │     Proxy       │ • Budget enforcement
 │                 │ • Cost tracking
-└────┬────────┬───┴───┬─────────┐
-     │        │       │         │
-     ▼        ▼       ▼         ▼
-┌───────────┐ ┌────────┐ ┌───────┐ ┌───────────────┐
-│ Local LLM │ │AWS     │ │Azure  │ │ Major Cloud   │
-│ (OLama )  │ │Bedrock │ │OpenAI │ │ LLM Providers │
-│           │ │        │ │       │ │               │
-│ 90%       │ │ 5%     │ │ 3%    │ │ 2%            │
-│ FREE      │ │ $$     │ │ $$    │ │ $$            │
-└───────────┘ └────────┘ └───────┘ └───────────────┘
- Premium       Enhanced   Enhanced  Standard
-  ⭐⭐⭐        ⭐⭐        ⭐⭐       ⭐
+└────┬────────────┴───┬─────────────────┐
+     │                │                 │
+     ▼                ▼                 ▼
+┌──────────────┐ ┌───────────────┐ ┌────────────────┐
+│ First-party  │ │ Second-party  │ │ Third-party    │ 
+│ (On-premise) │ │ (Provisioned) │ │ (AI Providers) │ 
+│              │ │               │ │                │ 
+│ 90%          │ │ 5%            │ │ 2%             │ 
+│ FREE         │ │ $$            │ │ $$             │ 
+└──────────────┘ └───────────────┘ └────────────────┘ 
+ Premium          Enhanced          Standard
+  ⭐⭐⭐           ⭐⭐                ⭐
 ```
 
 ## 🔒 Privacy Tiers
 
-### Tier 1: Local Only (Maximum Privacy) ⭐⭐⭐
+### Tier 1: First-party AI (Maximum Privacy) ⭐⭐⭐
 - **Route**: All requests → Ollama on your hardware
 - **Privacy**: Perfect - ZERO data leaves your network
 - **Use for**: PII, IP, attorney-client privilege, trade secrets, financial data
 - **Cost**: Free (hardware + electricity)
 - **Quality**: Excellent for most tasks, great for sensitive work
 
-### Tier 2: Privacy-Enhanced Cloud ⭐⭐
+### Tier 2: Second-party AI (Improved Privacy) ⭐⭐
 - **Route**: AWS Bedrock, Azure OpenAI, Google Vertex AI
 - **Privacy**: Data stays in YOUR cloud account, not shared with AI vendors
 - **Use for**: Complex tasks that need best models, data stays in your VPC
@@ -157,7 +157,7 @@ Enclave AI is a complete platform for organizations that want to:
 - Data stays in your Google Cloud project
 - Enterprise privacy guarantees
 
-### Tier 3: Direct Cloud APIs ⭐
+### Tier 3: Third-party AI (Basic Privacy) ⭐
 - **Route**: Direct to OpenAI, Anthropic
 - **Privacy**: Data goes to AI vendor (1 third party)
 - **Use for**: Non-sensitive complex tasks
