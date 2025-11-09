@@ -6,7 +6,7 @@ services:
     image: ghcr.io/danny-avila/librechat:latest
     container_name: librechat
     ports:
-      - "3000:3000"
+      - "3000:3080"
     depends_on:
       - mongodb
       - admin-service
@@ -61,12 +61,9 @@ services:
     ports:
       - "4000:4000"
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_started
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - OPENAI_API_KEY=${OPENAI_API_KEY}
@@ -81,9 +78,10 @@ services:
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
       - OLLAMA_HOST=${OLLAMA_HOST}
+      - STORE_MODEL_IN_DB=False
     volumes:
       - ./litellm-config.yaml:/app/config.yaml:ro
-    command: --config /app/config.yaml --port 4000
+    command: --config /app/config.yaml --port 4000 --detailed_debug
     restart: unless-stopped
     networks:
       - enclave-network

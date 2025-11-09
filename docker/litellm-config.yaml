@@ -121,7 +121,6 @@ model_list:
 
 general_settings:
   master_key: ${LITELLM_MASTER_KEY}
-  database_url: ${DATABASE_URL}
 
   # Langfuse integration
   success_callback: ["langfuse"]
@@ -144,11 +143,6 @@ general_settings:
     host: redis
     port: 6379
     ttl: 3600
-
-  # Cost tracking per API key
-  litellm_settings:
-    track_cost_per_key: true
-    cost_tracking: true
 
 # Per-API-key budgets (optional - requires database)
 # Uncomment to enable budget tracking

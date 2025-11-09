@@ -62,7 +62,7 @@ echo "=== Service Health Checks ==="
 
 # Check services
 check_service "LibreChat" 3000
-check_service "LiteLLM" 4000 "/health"
+check_service "LiteLLM" 4000 "/health/liveliness"
 check_service "Admin Service" 8000 "/health"
 check_service "Langfuse" 3001
 
