@@ -45,6 +45,11 @@ get_ssh_command() {
     terraform output -raw ssh_command 2>/dev/null || echo ""
 }
 
+get_ssh_key() {
+    cd "$TERRAFORM_DIR"
+    terraform output -raw ssh_key_name 2>/dev/null | xargs -I{} echo ~/.ssh/{}.pem
+}
+
 # Check if Terraform is initialized
 check_terraform_init() {
     if [ ! -d "$TERRAFORM_DIR/.terraform" ]; then
@@ -151,17 +156,18 @@ cmd_install() {
     info "Installing Docker and dependencies on EC2 instance..."
     check_infrastructure
 
-    SSH_CMD=$(get_ssh_command)
-    if [ -z "$SSH_CMD" ]; then
-        error "Could not determine SSH command"
+    INSTANCE_IP=$(get_instance_ip)
+    SSH_KEY=$(get_ssh_key)
+
+    if [ -z "$INSTANCE_IP" ] || [ -z "$SSH_KEY" ]; then
+        error "Could not determine instance IP or SSH key"
     fi
 
     info "Copying installation script to instance..."
-    INSTANCE_IP=$(get_instance_ip)
-    scp -o StrictHostKeyChecking=no "$SCRIPTS_DIR/install-docker.sh" "ubuntu@$INSTANCE_IP:/tmp/"
+    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SCRIPTS_DIR/install-docker.sh" "ubuntu@$INSTANCE_IP:/tmp/"
 
     info "Running installation script..."
-    ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/install-docker.sh"
+    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/install-docker.sh"
 
     success "Installation complete"
     info "Next step: ./main.sh configure"
@@ -194,13 +200,17 @@ cmd_start() {
     check_infrastructure
 
     INSTANCE_IP=$(get_instance_ip)
+    SSH_KEY=$(get_ssh_key)
 
     info "Copying docker-compose files to instance..."
-    ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "mkdir -p /opt/enclave-ai/docker"
-    scp -o StrictHostKeyChecking=no -r "$DOCKER_DIR/"* "ubuntu@$INSTANCE_IP:/opt/enclave-ai/docker/"
+    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "mkdir -p /opt/enclave-ai/docker"
+
+    # Copy all files including hidden files like .env
+    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -r "$DOCKER_DIR/"* "ubuntu@$INSTANCE_IP:/opt/enclave-ai/docker/"
+    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$DOCKER_DIR/.env" "ubuntu@$INSTANCE_IP:/opt/enclave-ai/docker/" 2>/dev/null || warn ".env file not found, services may not work properly"
 
     info "Starting Docker Compose..."
-    ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker-compose up -d"
+    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose up -d"
 
     success "Services started"
     cmd_health
@@ -211,7 +221,8 @@ cmd_stop() {
     check_infrastructure
 
     INSTANCE_IP=$(get_instance_ip)
-    ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker-compose down"
+    SSH_KEY=$(get_ssh_key)
+    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose down"
 
     success "Services stopped"
 }
@@ -226,15 +237,16 @@ cmd_restart() {
 cmd_logs() {
     check_infrastructure
     INSTANCE_IP=$(get_instance_ip)
+    SSH_KEY=$(get_ssh_key)
 
     SERVICE=${1:-}
 
     if [ -z "$SERVICE" ]; then
         info "Tailing all service logs (Ctrl+C to exit)..."
-        ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker-compose logs -f"
+        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose logs -f"
     else
         info "Tailing logs for $SERVICE (Ctrl+C to exit)..."
-        ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker-compose logs -f $SERVICE"
+        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose logs -f $SERVICE"
     fi
 }
 
@@ -247,12 +259,13 @@ cmd_health() {
     check_infrastructure
 
     INSTANCE_IP=$(get_instance_ip)
+    SSH_KEY=$(get_ssh_key)
 
     # Copy health check script
-    scp -o StrictHostKeyChecking=no "$SCRIPTS_DIR/health-check.sh" "ubuntu@$INSTANCE_IP:/tmp/"
+    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SCRIPTS_DIR/health-check.sh" "ubuntu@$INSTANCE_IP:/tmp/"
 
     # Run health check
-    ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/health-check.sh"
+    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/health-check.sh"
 }
 
 cmd_backup() {
@@ -260,12 +273,13 @@ cmd_backup() {
     check_infrastructure
 
     INSTANCE_IP=$(get_instance_ip)
+    SSH_KEY=$(get_ssh_key)
 
     # Copy backup script
-    scp -o StrictHostKeyChecking=no "$SCRIPTS_DIR/backup.sh" "ubuntu@$INSTANCE_IP:/tmp/"
+    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SCRIPTS_DIR/backup.sh" "ubuntu@$INSTANCE_IP:/tmp/"
 
     # Run backup
-    ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/backup.sh"
+    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/backup.sh"
 
     success "Backup complete"
     info "Backups are stored in /mnt/data/backups on the instance"
@@ -294,6 +308,7 @@ cmd_status() {
     if get_instance_ip &>/dev/null; then
         success "Infrastructure: Provisioned"
         INSTANCE_IP=$(get_instance_ip)
+        SSH_KEY=$(get_ssh_key)
         info "  Instance IP: $INSTANCE_IP"
     else
         warn "Infrastructure: Not provisioned (run ./main.sh apply)"
@@ -301,12 +316,11 @@ cmd_status() {
     fi
 
     # Check if services are running
-    INSTANCE_IP=$(get_instance_ip)
-    if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 "ubuntu@$INSTANCE_IP" "docker ps" &>/dev/null; then
+    if ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=5 "ubuntu@$INSTANCE_IP" "docker ps" &>/dev/null; then
         success "SSH: Accessible"
 
         # Check running containers
-        RUNNING=$(ssh -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "docker ps --format '{{.Names}}'" 2>/dev/null | wc -l)
+        RUNNING=$(ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "docker ps --format '{{.Names}}'" 2>/dev/null | wc -l)
         if [ "$RUNNING" -gt 0 ]; then
             success "Services: $RUNNING containers running"
         else
@@ -332,7 +346,7 @@ cmd_validate() {
     # Validate Docker Compose
     if [ -f "$DOCKER_DIR/docker-compose.yml" ]; then
         cd "$DOCKER_DIR"
-        docker-compose config > /dev/null
+        docker compose config > /dev/null
         success "Docker Compose configuration valid"
     fi
 }

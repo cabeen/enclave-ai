@@ -13,6 +13,11 @@ output "private_ip" {
   value       = aws_instance.enclave_ai.private_ip
 }
 
+output "ssh_key_name" {
+  description = "SSH key name"
+  value       = var.ssh_key_name
+}
+
 output "ssh_command" {
   description = "SSH command to connect to instance"
   value       = "ssh -i ~/.ssh/${var.ssh_key_name}.pem ubuntu@${var.enable_elastic_ip ? aws_eip.enclave_ai[0].public_ip : aws_instance.enclave_ai.public_ip}"
