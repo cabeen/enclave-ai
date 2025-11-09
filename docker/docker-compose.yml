@@ -18,6 +18,7 @@ services:
       - CUSTOM_API_KEY=${INTERNAL_API_KEY}
     volumes:
       - ./librechat.yaml:/app/librechat.yaml:ro
+      - ./logo.png:/app/client/public/assets/logo.png:ro
       - librechat-data:/app/client/public
     restart: unless-stopped
     networks:

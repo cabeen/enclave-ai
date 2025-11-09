@@ -70,3 +70,14 @@ interface:
     externalUrl: "https://enclave.ai/privacy"
   termsOfService:
     externalUrl: "https://enclave.ai/terms"
+  endpointsMenu: true
+  modelSelect: true
+  parameters: true
+  sidePanel: true
+
+# Custom branding
+branding:
+  customHeaders:
+    - key: "X-Powered-By"
+      value: "Enclave AI"
+  customFooter: "Powered by Enclave AI"
