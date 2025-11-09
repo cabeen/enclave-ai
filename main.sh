@@ -351,6 +351,11 @@ cmd_validate() {
     fi
 }
 
+cmd_create_user() {
+    info "Creating LibreChat user..."
+    bash "$SCRIPTS_DIR/create-user.sh" "$@"
+}
+
 #################################
 # Help
 #################################
@@ -385,6 +390,7 @@ OPERATIONS:
     backup          Backup databases (local only, TODO: S3)
     ssh             SSH into EC2 instance
     status          Show overall system status
+    create-user     Enable registration to create a LibreChat user
 
 DEVELOPMENT:
     validate        Validate all configuration files
@@ -438,13 +444,14 @@ case "$COMMAND" in
     logs)       cmd_logs "$2" ;;
 
     # Operations
-    health)     cmd_health ;;
-    backup)     cmd_backup ;;
-    ssh)        cmd_ssh ;;
-    status)     cmd_status ;;
+    health)         cmd_health ;;
+    backup)         cmd_backup ;;
+    ssh)            cmd_ssh ;;
+    status)         cmd_status ;;
+    create-user)    cmd_create_user "$2" ;;
 
     # Development
-    validate)   cmd_validate ;;
+    validate)       cmd_validate ;;
 
     # Help
     help|--help|-h|"") cmd_help ;;
