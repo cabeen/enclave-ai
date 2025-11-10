@@ -28,7 +28,7 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 │                   (Signal Infrastructure)                           │
 └──────────────────────────────┬──────────────────────────────────────┘
                                │
-                               │ Webhook / Long-Polling
+                               │ WebSocket Connection
                                │
 ┌──────────────────────────────▼────────────────────────────────────┐
 │                    LAYER 1: Signal Bridge Service                 │
@@ -46,12 +46,13 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 │                       │                                           │
 │  ┌────────────────────▼────────────────────────────────────────┐  │
 │  │  Signal Adapter Service (FastAPI)                           │  │
-│  │  - Phone number authentication (whitelist/key validation)   │  │
+│  │  - Password-based UUID registration                         │  │
+│  │  - WebSocket message reception                              │  │
 │  │  - Command parsing (/help, /models, /clear, /usage, etc.)   │  │
 │  │  - Session & context management (Redis)                     │  │
 │  │  - Rate limiting & quota enforcement                        │  │
 │  │  - Message queuing & async handling                         │  │
-│  │  - Port: 7000 (internal)                                    │  │
+│  │  - Port: 7100 (host) → 7000 (container)                     │  │
 │  └────────────────────┬────────────────────────────────────────┘  │
 └───────────────────────┼───────────────────────────────────────────┘
                         │
@@ -65,7 +66,7 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  User Authorization                                          │  │
 │  │  - Lookup user from ORGANIZATION_CONFIG                      │  │
-│  │  - Verify phone number → user mapping                        │  │
+│  │  - Verify Signal UUID → user email mapping (Redis)           │  │
 │  │  - Check role (admin/standard/restricted)                    │  │
 │  └──────────────────────────────────────────────────────────────┘  │
 │                                                                    │
@@ -213,7 +214,11 @@ signal-cli-rest-api:
 **Technology:** FastAPI (Python)
 
 **Responsibilities:**
-- **Authentication:** Validate phone numbers against whitelist or API keys
+- **WebSocket Connection:** Real-time message reception from Signal CLI
+- **User Registration:** Password-based UUID→email mapping (stored in Redis)
+- **Authentication:** Validate Signal UUIDs against registered users
+- **Message Threading:** Add quote parameters for proper conversation threading
+- **Contact Management:** Auto-add users as contacts during registration
 - **Command Parsing:** Interpret user commands (`/help`, `/models`, `/clear`, etc.)
 - **Context Management:** Store and retrieve conversation history (Redis)
 - **Rate Limiting:** Enforce per-user message limits
@@ -258,10 +263,11 @@ SIGNAL_PHONE_NUMBER = "+1234567890"  # Bot's Signal number
 REDIS_HOST = "redis"
 ADMIN_SERVICE_URL = "http://admin-service:8000"
 
-# User authentication (Phase 1: whitelist)
+# User authentication (Password-based registration)
 ORGANIZATION_CONFIG = {
     "alice@org.com": {
-        "signal_phone_numbers": ["+19876543210"],
+        "registration_password": "mountain-river-2024",
+        "password_used": False,  # Marks if password has been used
         "role": "admin",
         # ... other config
     }
@@ -323,7 +329,8 @@ ORGANIZATION_CONFIG = {
         "privacy_mode": "balanced",  # strict, balanced, flexible
         "cloud_allowed": True,
         "signal_enabled": True,
-        "signal_phone_numbers": ["+19876543210"],
+        "registration_password": "ocean-breeze-2024",
+        "password_used": False,
         "signal_rate_limits": {
             "messages_per_hour": 20,
             "messages_per_day": 200
@@ -340,7 +347,8 @@ ORGANIZATION_CONFIG = {
         "privacy_mode": "strict",  # Must stay local
         "cloud_allowed": False,
         "signal_enabled": True,
-        "signal_phone_numbers": ["+15551234567"],
+        "registration_password": "forest-trail-2024",
+        "password_used": False,
         "signal_rate_limits": {
             "messages_per_hour": 10,
             "messages_per_day": 100
@@ -757,21 +765,40 @@ Cost: $0.00 (no LLM call)
 
 ### Authentication & Authorization
 
-**Phase 1: Phone Whitelist**
+**Password-Based UUID Registration**
+
+Signal messages only provide UUIDs, not phone numbers, for privacy. We use one-time passwords for secure registration.
+
 ```python
 # In ORGANIZATION_CONFIG
 "alice@org.com": {
-    "signal_phone_numbers": ["+19876543210"]
+    "registration_password": "ocean-breeze-2024",
+    "password_used": False  # Prevents password reuse
 }
 
-# Authentication flow
-phone = message.from_phone  # "+19876543210"
-phone_hash = sha256(phone + SECRET_SALT)
+# Registration flow (first-time user)
+uuid = message.source_uuid  # "e354b16a-f19b-4702-9caf-05b97fee38e3"
 
-for email, config in ORGANIZATION_CONFIG.items():
-    for registered_phone in config.get("signal_phone_numbers", []):
-        if sha256(registered_phone + SECRET_SALT) == phone_hash:
-            user_email = email
+# Check if UUID is already registered
+user_email = redis.get(f"signal:uuid_to_email:{uuid}")
+if not user_email:
+    # New user - request password
+    await send_message(uuid, "Welcome! Please send your registration password.")
+    return
+
+# When user sends password
+if message.text in [cfg["registration_password"] for cfg in ORGANIZATION_CONFIG.values()]:
+    # Find matching user
+    for email, config in ORGANIZATION_CONFIG.items():
+        if config.get("registration_password") == message.text and not config.get("password_used"):
+            # Register UUID → email mapping
+            redis.set(f"signal:uuid_to_email:{uuid}", email)
+            config["password_used"] = True
+
+            # Add as Signal contact
+            await add_signal_contact(uuid, email.split("@")[0])
+
+            await send_message(uuid, f"✅ Successfully registered! Welcome, {email}!")
             break
 ```
 

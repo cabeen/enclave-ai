@@ -354,7 +354,8 @@ ORGANIZATION_CONFIG = {
         "allowed_models": ["*"],  # All models
         "monthly_budget": 1000.00,
         "privacy_mode": "flexible",
-        "signal_phone_numbers": ["+12125551234"],
+        "registration_password": "mountain-river-2024",  # Give this to user
+        "password_used": False,  # Will be set to True after registration
         "signal_rate_limits": {
             "messages_per_hour": 50,
             "messages_per_day": 500
@@ -443,15 +444,21 @@ docker volume prune
 du -sh /mnt/data/*
 ```
 
-### Phone number not authorized
+### Registration password not working
 
 ```bash
 # Check organization_config.py
 cat docker/services/admin-control/organization_config.py
 
-# Verify phone number format (must match exactly with +)
-# Re-add user with correct format
-./scripts/add-user.sh user@email.com +19876543210 standard
+# Verify registration_password is set and password_used is False
+# "registration_password": "mountain-river-2024",
+# "password_used": False,
+
+# If password_used is True, either:
+# 1. Create a new user config with a new password
+# 2. Or clear the UUID mapping in Redis:
+#    docker exec -it redis redis-cli
+#    DEL signal:uuid_to_email:<your-uuid>
 
 # Restart admin-service
 docker-compose restart admin-service

@@ -25,9 +25,10 @@ A self-hosted AI system that lets you interact with language models (like Llama,
 
 ## Quick Links
 
-- **[📘 Full Documentation](./docs/README.md)** - Overview, features, use cases
+- **[📘 Full Documentation](./docs/OVERVIEW.md)** - Overview, features, use cases
 - **[🏗️ Architecture](./docs/ARCHITECTURE.md)** - Technical design and data flows
 - **[⚙️ Implementation Guide](./docs/IMPLEMENTATION.md)** - Step-by-step setup instructions
+- **[📝 Lessons Learned](./docs/LESSONS.md)** - Quirks, roadblocks, and solutions
 
 ---
 
@@ -126,9 +127,10 @@ See [Architecture docs](./docs/ARCHITECTURE.md) for detailed design.
 ## Documentation
 
 📁 **[docs/](./docs/)**
-- **[README.md](./docs/README.md)** - Comprehensive overview and features
+- **[OVERVIEW.md](./docs/OVERVIEW.md)** - Comprehensive overview and features
 - **[ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - System design and components
 - **[IMPLEMENTATION.md](./docs/IMPLEMENTATION.md)** - Setup and deployment guide
+- **[LESSONS.md](./docs/LESSONS.md)** - Lessons learned and troubleshooting tips
 
 ---
 

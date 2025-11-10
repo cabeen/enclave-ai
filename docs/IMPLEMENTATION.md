@@ -66,42 +66,47 @@ sudo apt install git  # Install if needed (Ubuntu/Debian)
 - Anthropic API key (for Claude direct API)
 
 **6. Domain Name (For HTTPS)**
-- If exposing Signal webhook publicly
-- Not required if using long-polling mode
+- Optional for production deployments
+- Not required for local/development use
 
 ---
 
 ## Detailed Setup
 
-### Network Architecture Options
-
-#### Option 1: Local Network Only (Recommended for Home)
+### Network Architecture
 
 ```
 Your Phone (Signal)
     → Signal Servers
-    → signal-cli (polling mode, no webhook)
-    → Your server (192.168.1.x)
+    → signal-cli (WebSocket connection)
+    → signal-adapter (your server)
+    → admin-service → LiteLLM → AI models
 ```
 
-**Pros:**
-- No public IP or domain needed
-- Most secure (services not exposed to internet)
-- Simple setup
+**Architecture:**
+- **WebSocket Connection**: Real-time message reception from Signal CLI
+- **No Webhooks Required**: Uses persistent WebSocket connection
+- **Local or Remote**: Works on local networks or public servers
 
-**Cons:**
-- Slight delay (polling every 5 seconds)
-- Can't use webhook mode
+**Benefits:**
+- ✅ Real-time message reception (~1 second latency)
+- ✅ No public IP or domain needed
+- ✅ Most secure (services not exposed to internet)
+- ✅ Simple setup
 
 **Setup:**
 ```yaml
 # docker-compose.yml
 signal-cli-rest-api:
   environment:
-    - MODE=normal  # Uses polling instead of webhook
+    - MODE=normal  # Standard mode with WebSocket support
+
+signal-adapter:
+  ports:
+    - "7100:7000"  # Host port 7100 avoids macOS port 7000 conflict
 ```
 
-#### Option 2: Public Webhook (Best Performance)
+### Cloud/Public Deployment (Optional)
 
 ```
 Your Phone (Signal)
@@ -236,7 +241,8 @@ ORGANIZATION_CONFIG = {
         "allowed_models": ["*"],  # All models
         "monthly_budget": 1000.00,
         "privacy_mode": "flexible",
-        "signal_phone_numbers": ["+19876543210"],
+        "registration_password": "mountain-river-2024",
+        "password_used": False,  # Set to True after first registration
         "signal_rate_limits": {
             "messages_per_hour": 50,
             "messages_per_day": 500
@@ -252,7 +258,8 @@ ORGANIZATION_CONFIG = {
         ],
         "monthly_budget": 50.00,
         "privacy_mode": "balanced",
-        "signal_phone_numbers": ["+15551234567"],
+        "registration_password": "forest-lake-5678",
+        "password_used": False,
         "signal_rate_limits": {
             "messages_per_hour": 20,
             "messages_per_day": 200
@@ -269,7 +276,8 @@ ORGANIZATION_CONFIG = {
         "monthly_budget": 0.00,  # Free only
         "privacy_mode": "strict",  # Must stay local
         "cloud_allowed": False,
-        "signal_phone_numbers": ["+15559876543"],
+        "registration_password": "ocean-star-9012",
+        "password_used": False,
         "signal_rate_limits": {
             "messages_per_hour": 10,
             "messages_per_day": 50
@@ -341,7 +349,7 @@ ADMIN_ALERT_WEBHOOK=   # Optional: Webhook for admin alerts
 
 # ===== Signal Bridge =====
 SIGNAL_CLI_REST_API_URL=http://signal-cli-rest-api:8080
-SIGNAL_BRIDGE_PORT=7000
+SIGNAL_BRIDGE_PORT=7100
 ```
 
 ### Organization Configuration
@@ -389,10 +397,8 @@ SIGNAL_BRIDGE_PORT=7000
 
     # ===== Signal-Specific =====
     "signal_enabled": True,  # Enable Signal access for this user
-    "signal_phone_numbers": [
-        "+19876543210",  # Can have multiple phone numbers
-        "+15551234567",
-    ],
+    "registration_password": "unique-password-here",  # One-time password for UUID registration
+    "password_used": False,  # Automatically set to True after first registration
     "signal_rate_limits": {
         "messages_per_hour": 20,
         "messages_per_day": 200,
@@ -572,7 +578,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - MODE=json-rpc  # or 'normal' for polling mode
+      - MODE=normal  # Standard mode with WebSocket support
     volumes:
       - signal-data:/home/.local/share/signal-cli
     restart: unless-stopped
@@ -581,7 +587,7 @@ services:
     build: ./docker/services/signal-adapter
     container_name: signal-adapter
     ports:
-      - "7000:7000"
+      - "7100:7000"
     depends_on:
       - signal-cli-rest-api
       - admin-service
@@ -946,15 +952,18 @@ top  # If running Ollama on host
 
 ### Authentication Issues
 
-**Problem: "Phone number not registered" error**
+**Problem: "Registration password not accepted" or "UUID not registered" error**
 
 **Solution:**
 ```python
 # Check organization_config.py
-# Make sure phone number exactly matches (including +1 prefix)
-"signal_phone_numbers": [
-    "+19876543210"  # Must match exactly
-]
+# Make sure registration_password is unique and not already used
+"registration_password": "mountain-river-2024",  # Unique password
+"password_used": False,  # Should be False for new registrations
+
+# If password_used is True, the password has already been used to register a UUID
+# Create a new user entry with a new password, or clear the UUID mapping in Redis:
+# redis-cli DEL signal:uuid_to_email:<uuid>
 
 # Restart admin service after changes
 docker-compose restart admin-service

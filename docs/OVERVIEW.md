@@ -85,7 +85,7 @@ Response sent back via Signal
 - Clear context when needed (`/clear`)
 
 ### Privacy & Control
-- Phone number whitelist (only approved users can access)
+- Password-based UUID registration (secure one-time passwords for user access)
 - Per-user privacy modes (strict/balanced/flexible)
 - Automatic sensitivity detection (PII stays local)
 - Complete audit trail of all interactions
@@ -260,16 +260,17 @@ Bot: Your usage this month:
 ## Security & Privacy
 
 ### Data Handling
-- **Phone numbers:** Hashed with salt, never stored in plain text
+- **User Identity:** Signal UUID mapped to email via Redis (registered with one-time password)
 - **Messages:** Local models = never leaves your network
 - **Cloud models:** Sent to provider in your cloud account only
 - **Logs:** Stored locally, encrypted, you control retention
 - **No training:** Your data NEVER used to train AI models
 
 ### Authentication
-- **Phase 1:** Phone number whitelist (simple, secure enough for most)
-- **Phase 2:** API key-based (higher security, key rotation)
-- **Phase 3:** Hybrid (whitelist + keys for maximum security)
+- **Current:** Password-based UUID registration (one-time passwords, secure mapping in Redis)
+- **Signal UUID:** Automatically captured and mapped during first-time registration
+- **Contact Management:** Users automatically added as Signal contacts upon registration
+- **Future:** Enhanced API key-based authentication with rotation support
 
 ### Compliance Ready
 - **GDPR:** Full data export, deletion, and portability
@@ -283,7 +284,8 @@ Bot: Your usage this month:
 
 ### Phase 1: MVP (Weeks 1-4) ✅
 - [x] Signal bot basic functionality
-- [x] Phone whitelist authentication
+- [x] Password-based UUID registration (secure user authentication)
+- [x] WebSocket connection for real-time message reception
 - [x] Integration with local Ollama models
 - [x] Basic commands (/help, /models, /clear)
 - [x] Admin control service integration
