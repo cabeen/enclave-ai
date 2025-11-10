@@ -1,179 +1,401 @@
-# Enclave AI - Quick Start Guide
+# Enclave AI - Quick Start Guide (Signal Edition)
 
-This guide will help you deploy Enclave AI in about 30 minutes.
+Get your Signal AI bot running in 30 minutes.
 
 ## Prerequisites
 
-- AWS account with credentials configured
-- SSH key pair created in AWS (or create one: `aws ec2 create-key-pair --key-name enclave-ai`)
-- Terraform installed locally (`brew install terraform` on Mac)
-- Your public IP address (for security group): `curl ifconfig.me`
+- Linux server, Mac, or Windows with WSL2
+- Docker & Docker Compose installed
+- Signal phone number for the bot (can be VoIP)
+- Optional: Ollama installed for local models
 
-## Step 1: Initialize Infrastructure
+## Quick Setup (Local)
+
+### Step 1: Clone and Configure
 
 ```bash
-# Clone the repository (or cd into it)
+# Clone repository
+git clone https://github.com/yourusername/enclave-ai.git
 cd enclave-ai
 
-# Initialize Terraform
-./main.sh init
-
-# This will create terraform/aws/terraform.tfvars from the template
-# Edit it with your settings:
-vi terraform/aws/terraform.tfvars
+# Copy environment template
+cp .env.example .env
 ```
 
-**Required changes in `terraform.tfvars`:**
-- `ssh_key_name`: Your AWS SSH key name
-- `allowed_ssh_cidr`: Your IP address (e.g., `["1.2.3.4/32"]`)
-
-## Step 2: Provision AWS Infrastructure
+### Step 2: Generate Secrets
 
 ```bash
-# Review the plan
-./main.sh plan
+# Generate secure random values
+export POSTGRES_PASSWORD=$(openssl rand -hex 16)
+export LITELLM_MASTER_KEY=$(openssl rand -hex 32)
+export NEXTAUTH_SECRET=$(openssl rand -hex 32)
+export SALT=$(openssl rand -hex 16)
+export LANGFUSE_PUBLIC_KEY=pk-lf-$(openssl rand -hex 8)
+export LANGFUSE_SECRET_KEY=sk-lf-$(openssl rand -hex 16)
 
-# Apply (creates VPC, EC2, security groups, etc.)
-./main.sh apply
+# Update .env file
+cat >> .env << EOF
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+SALT=${SALT}
+LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+EOF
 
-# Save the outputs - you'll need the IP address
-./main.sh output
+# Set your Signal bot number
+echo "SIGNAL_PHONE_NUMBER=+1234567890" >> .env
 ```
 
-**This creates:**
-- VPC with public subnet
-- EC2 instance (t3.large by default)
-- 100GB root volume + 50GB data volume
-- Security groups for HTTPS/SSH access
-- Elastic IP (static IP address)
-
-## Step 3: Install Docker on EC2
-
-```bash
-# This SSHs into the instance and installs Docker + Docker Compose
-./main.sh install
-
-# Wait ~5 minutes for installation
-```
-
-## Step 4: Configure Environment
-
-```bash
-# Generate .env file from template
-./main.sh configure
-
-# Edit docker/.env with your API keys (use 1Password)
-vi docker/.env
-```
-
-**Required values:**
-- `LITELLM_MASTER_KEY`: Generate with `openssl rand -hex 32`
-- `INTERNAL_API_KEY`: Generate with `openssl rand -hex 32`
-- `NEXTAUTH_SECRET`: Generate with `openssl rand -hex 32`
-- `SALT`: Generate with `openssl rand -hex 16`
-- `LANGFUSE_PUBLIC_KEY`: Generate with `openssl rand -hex 16`
-- `LANGFUSE_SECRET_KEY`: Generate with `openssl rand -hex 16`
-- `POSTGRES_PASSWORD`: Generate with `openssl rand -hex 16`
-
-**Optional (for cloud models):**
-- `OPENAI_API_KEY`: Your OpenAI API key
-- `ANTHROPIC_API_KEY`: Your Anthropic API key
-- `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`: For Bedrock
-
-**For Mac Studio (Ollama):**
-- `OLLAMA_HOST`: Tailscale IP of your Mac Studio (e.g., `http://100.64.1.2:11434`)
-
-## Step 5: Start Services
+### Step 3: Start Services
 
 ```bash
 # Start all services
-./main.sh start
+cd docker
+docker-compose up -d
 
-# Check health
-./main.sh health
+# Check status
+docker-compose ps
 
 # View logs
-./main.sh logs
+docker-compose logs -f
 ```
 
-## Step 6: Access Enclave AI
+### Step 4: Install Ollama (Local Models)
 
-Get your instance IP:
+**On Mac:**
 ```bash
+brew install ollama
+ollama serve  # Run in separate terminal or background
+
+# Download a model
+ollama pull llama3.1:8b
+```
+
+**On Linux:**
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+systemctl start ollama
+
+# Download a model
+ollama pull llama3.1:8b
+```
+
+### Step 5: Register Signal Bot
+
+```bash
+# Register your Signal bot number
+./scripts/register-signal.sh +1234567890
+
+# Follow prompts to enter verification code from SMS
+```
+
+### Step 6: Add Your User
+
+```bash
+# Add yourself as a user
+./scripts/add-user.sh your@email.com +19876543210 admin
+
+# This creates entry in organization_config.py
+```
+
+### Step 7: Test It!
+
+1. Open Signal on your phone
+2. Send message to bot number: `Hello`
+3. Wait 3-5 seconds
+4. Receive AI response!
+
+## AWS Deployment (Production)
+
+For deploying to AWS with Terraform:
+
+### Step 1: Configure Terraform
+
+```bash
+# Initialize Terraform
+./main.sh init
+
+# Edit terraform variables
+vi terraform/aws/terraform.tfvars
+```
+
+**Required settings:**
+- `ssh_key_name`: Your AWS SSH key name
+- `allowed_ssh_cidr`: Your IP address (e.g., `["1.2.3.4/32"]`)
+
+### Step 2: Deploy Infrastructure
+
+```bash
+# Preview changes
+./main.sh plan
+
+# Create infrastructure
+./main.sh apply
+
+# Note the public IP
 ./main.sh output
 ```
 
-Then access:
-- **LibreChat**: `http://<IP>:3000`
-- **Langfuse Dashboard**: `http://<IP>:3001`
-- **LiteLLM Proxy**: `http://<IP>:4000`
+### Step 3: Install Services
+
+```bash
+# Install Docker on EC2 instance
+./main.sh install
+
+# Configure environment
+./main.sh configure
+
+# Start services
+./main.sh start
+```
+
+### Step 4: Register Signal
+
+```bash
+# SSH to instance
+./main.sh ssh
+
+# Register Signal bot
+cd /opt/enclave-ai
+./scripts/register-signal.sh +1234567890
+```
+
+## Accessing Services
+
+Get your instance IP:
+```bash
+./main.sh output  # For AWS deployment
+# OR
+docker-compose ps  # For local, services on localhost
+```
+
+**Service URLs:**
+- **Langfuse Dashboard**: `http://<IP>:3001` - Analytics and logs
+- **LiteLLM API**: `http://<IP>:4000` - Model proxy (internal)
+- **Admin Service**: `http://<IP>:8000` - Control service (internal)
+- **Signal CLI**: `http://<IP>:8080` - Signal interface (internal)
 
 ## Common Commands
+
+### Local Deployment
+
+```bash
+# Check service health
+docker-compose ps
+./scripts/health-check.sh
+
+# View logs
+docker-compose logs -f
+docker-compose logs -f signal-adapter
+
+# Restart services
+docker-compose restart
+docker-compose restart admin-service
+
+# Stop everything
+docker-compose down
+
+# Add more users
+./scripts/add-user.sh alice@example.com +15551234567 standard
+```
+
+### AWS Deployment (via main.sh)
 
 ```bash
 # Check system status
 ./main.sh status
 
-# View logs for specific service
-./main.sh logs librechat
+# View logs
+./main.sh logs
+./main.sh logs signal-adapter
 
 # SSH into instance
 ./main.sh ssh
 
-# Restart all services
+# Restart services
 ./main.sh restart
 
 # Run backup
 ./main.sh backup
 
-# Stop everything
-./main.sh stop
-
 # Destroy infrastructure (DANGEROUS!)
 ./main.sh destroy
 ```
 
+## Configuration
+
+### Add Cloud API Keys
+
+Edit `.env` file:
+
+```bash
+# OpenAI
+OPENAI_API_KEY=sk-...
+
+# Anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+
+# AWS Bedrock
+AWS_ACCESS_KEY_ID=AKIA...
+AWS_SECRET_ACCESS_KEY=...
+AWS_REGION=us-east-1
+
+# Google AI
+GEMINI_API_KEY=...
+```
+
+Then restart:
+```bash
+docker-compose restart litellm admin-service
+```
+
+### Configure User Permissions
+
+Edit `docker/services/admin-control/organization_config.py`:
+
+```python
+ORGANIZATION_CONFIG = {
+    "admin@example.com": {
+        "role": "admin",
+        "litellm_key": "sk-admin-001",
+        "allowed_models": ["*"],  # All models
+        "monthly_budget": 1000.00,
+        "privacy_mode": "flexible",
+        "signal_phone_numbers": ["+12125551234"],
+        "signal_rate_limits": {
+            "messages_per_hour": 50,
+            "messages_per_day": 500
+        }
+    }
+}
+```
+
+Then restart admin-service:
+```bash
+docker-compose restart admin-service
+```
+
 ## Troubleshooting
 
-### Services won't start
+### Signal bot not receiving messages
+
 ```bash
-./main.sh ssh
-cd /opt/enclave-ai/docker
-docker-compose logs
+# Check signal-cli logs
+docker-compose logs signal-cli-rest-api
+
+# Verify registration
+docker exec signal-cli-rest-api signal-cli -u +1234567890 listAccounts
+
+# Test send
+docker exec signal-cli-rest-api signal-cli -u +1234567890 send +9876543210 -m "Test"
 ```
 
-### Can't connect to instance
-- Check security group allows your IP
-- Verify SSH key is correct
-- Instance may still be booting (wait 2-3 minutes)
+### LLM not responding
+
+```bash
+# Check if Ollama is running
+curl http://localhost:11434/api/tags
+
+# Pull model if missing
+ollama pull llama3.1:8b
+
+# Check litellm logs
+docker-compose logs litellm
+```
+
+### Services won't start
+
+```bash
+# Check all logs
+docker-compose logs
+
+# Check specific service
+docker-compose logs admin-service
+
+# Restart everything
+docker-compose down
+docker-compose up -d
+```
 
 ### Out of disk space
+
 ```bash
-./main.sh ssh
+# Check disk usage
 df -h
-# Clean up old Docker images
+
+# Clean up Docker
 docker system prune -a
+docker volume prune
+
+# Check data volumes
+du -sh /mnt/data/*
 ```
 
-### Need to change configuration
-```bash
-# Edit .env locally
-vi docker/.env
+### Phone number not authorized
 
-# Restart to apply changes
-./main.sh restart
+```bash
+# Check organization_config.py
+cat docker/services/admin-control/organization_config.py
+
+# Verify phone number format (must match exactly with +)
+# Re-add user with correct format
+./scripts/add-user.sh user@email.com +19876543210 standard
+
+# Restart admin-service
+docker-compose restart admin-service
+```
+
+## Signal Commands
+
+Once your bot is running, try these commands:
+
+```
+/help          - Show available commands
+/models        - List available AI models
+/model <name>  - Switch to specific model
+/usage         - Show your usage stats
+/status        - Current model and settings
+/clear         - Clear conversation context
+/new           - Start new conversation
 ```
 
 ## Next Steps
 
-1. **Create user accounts** in LibreChat
-2. **Configure LiteLLM** budgets in `docker/litellm-config.yaml`
-3. **Set up Tailscale** for Mac Studio connection
-4. **Configure backups** to S3 (TODO)
-5. **Set up HTTPS** with Let's Encrypt (optional)
+1. **Add more users** with `./scripts/add-user.sh`
+2. **Configure cloud models** by adding API keys to `.env`
+3. **Set up monitoring** via Langfuse dashboard (port 3001)
+4. **Configure backups** with `./scripts/backup.sh` in cron
+5. **Review architecture** in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+
+## Cost Optimization
+
+**Free tier (local only):**
+- Set `cloud_allowed: False` in organization_config.py
+- Only use Ollama models
+- Zero cost except electricity
+
+**Hybrid (recommended):**
+- 90% local (free)
+- 10% cloud ($$) for complex tasks
+- Typical cost: $5-20/user/month
+
+**Cloud-only:**
+- No local hardware needed
+- All requests to cloud APIs
+- Cost: $20-50/user/month
 
 ## Getting Help
 
-- Read [IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md) for details
-- Check [README.md](README.md) for architecture overview
-- File issues on GitHub
+- **Documentation**: See [docs/](docs/) folder
+  - [README.md](docs/README.md) - Overview
+  - [ARCHITECTURE.md](docs/ARCHITECTURE.md) - Technical design
+  - [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) - Detailed setup
+- **Migration Guide**: See [MIGRATION_SUMMARY.md](MIGRATION_SUMMARY.md)
+- **Issues**: https://github.com/yourusername/enclave-ai/issues
+
+---
+
+**Time to first message:** ~30 minutes
+**Architecture:** Signal → Signal Bridge → Admin Service → LiteLLM → Models
+**Status:** Production-ready for Signal interface
