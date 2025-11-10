@@ -31,12 +31,21 @@ cd enclave-ai
 # - Create .env file with all required configuration
 ```
 
-### Step 3: Start Services
+### Step 3: Setup Environment Symlink
 
 ```bash
-# Start all services (use --env-file to ensure .env is loaded)
+# Create symlink so docker-compose finds .env
 cd docker
-docker-compose --env-file ../.env up -d
+ln -sf ../.env .env
+```
+
+**Why**: Docker Compose looks for `.env` in the same directory as `docker-compose.yml`. This symlink points to the root `.env` file.
+
+### Step 4: Start Services
+
+```bash
+# Start all services
+docker-compose up -d
 
 # Check status
 docker-compose ps
@@ -45,9 +54,7 @@ docker-compose ps
 docker-compose logs -f
 ```
 
-**Note**: Using `--env-file ../.env` ensures the configuration from the root directory is loaded properly.
-
-### Step 4: Install Ollama (Local Models)
+### Step 5: Install Ollama (Local Models)
 
 **On Mac:**
 ```bash
@@ -67,7 +74,7 @@ systemctl start ollama
 ollama pull llama3.1:8b
 ```
 
-### Step 5: Register Signal Bot
+### Step 6: Register Signal Bot
 
 ```bash
 # Register your Signal bot number
@@ -76,7 +83,7 @@ ollama pull llama3.1:8b
 # Follow prompts to enter verification code from SMS
 ```
 
-### Step 6: Add Your User
+### Step 7: Add Your User
 
 ```bash
 # Add yourself as a user
@@ -85,7 +92,7 @@ ollama pull llama3.1:8b
 # This creates entry in organization_config.py
 ```
 
-### Step 7: Verify Deployment
+### Step 8: Verify Deployment
 
 ```bash
 # Run comprehensive deployment test
@@ -98,7 +105,7 @@ ollama pull llama3.1:8b
 # - Users configured
 ```
 
-### Step 8: Test It!
+### Step 9: Test It!
 
 1. Open Signal on your phone
 2. Send message to bot number: `Hello`
@@ -186,7 +193,7 @@ docker-compose ps  # For local, services on localhost
 
 ### Local Deployment
 
-All commands assume you're in the `docker/` directory.
+All commands assume you're in the `docker/` directory (with symlinked `.env`).
 
 ```bash
 cd docker
@@ -206,8 +213,8 @@ docker-compose restart admin-service
 # Stop everything
 docker-compose down
 
-# Start with explicit env file
-docker-compose --env-file ../.env up -d
+# Start services
+docker-compose up -d
 
 # Add more users (from repo root)
 cd ..

@@ -43,20 +43,28 @@ volumes:
 
 ### 3. ✅ Environment File Loading
 
-**Issue**: Docker Compose may not automatically find `.env` in parent directory
+**Issue**: Docker Compose looks for `.env` in the same directory as `docker-compose.yml`, not parent directory
 
-**Solution**: Explicitly specify env file path
+**Solution**: Create a symlink in the `docker/` directory pointing to root `.env`
 
 ```bash
-# Always use --env-file flag
 cd docker
-docker-compose --env-file ../.env up -d
+ln -sf ../.env .env
 ```
 
 **Why**:
-- Ensures consistent behavior across platforms
-- Avoids "variable not set" warnings
-- Explicitly loads SIGNAL_PHONE_NUMBER and other vars
+- ✅ No need to use `--env-file` flag on every command
+- ✅ Single source of truth (root `.env` file)
+- ✅ Changes automatically reflected
+- ✅ Avoids "variable not set" warnings
+- ✅ Git ignores it (`.gitignore` has `*.env`)
+
+**Alternative** (if symlink doesn't work):
+```bash
+# Use --env-file flag on every command
+docker-compose --env-file ../.env up -d
+docker-compose --env-file ../.env ps
+```
 
 ### 4. ✅ Phone Number Validation
 
@@ -81,27 +89,30 @@ PHONE_NUMBER=$(echo "$PHONE_NUMBER" | tr -d '[:space:]' | tr -cd '+0-9')
 ./scripts/generate-env.sh
 # Enter your Signal bot number (e.g., +13105551234 from Google Voice)
 
-# 2. Start all services
+# 2. Create environment symlink
 cd docker
-docker-compose --env-file ../.env up -d
+ln -sf ../.env .env
 
-# 3. Install Ollama for local models (optional)
+# 3. Start all services
+docker-compose up -d
+
+# 4. Install Ollama for local models (optional)
+cd ..
 brew install ollama
 ollama serve  # In separate terminal
 ollama pull llama3.1:8b
 
-# 4. Register Signal bot
-cd ..
+# 5. Register Signal bot
 ./scripts/register-signal.sh +13105551234
 # Enter SMS verification code
 
-# 5. Add yourself as authorized user
+# 6. Add yourself as authorized user
 ./scripts/add-user.sh you@example.com +19175551234 admin
 
-# 6. Verify deployment
+# 7. Verify deployment
 ./scripts/test-deployment.sh
 
-# 7. Send test message from Signal
+# 8. Send test message from Signal
 # Message your bot at +13105551234
 # Monitor: docker-compose logs -f signal-adapter
 ```
