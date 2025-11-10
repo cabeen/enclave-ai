@@ -192,8 +192,8 @@ async def resolve_uuid_to_phone(uuid: str) -> Optional[str]:
             return None
 
 
-async def send_signal_message(phone_or_uuid: str, message: str):
-    """Send a Signal message via signal-cli-rest-api"""
+async def send_signal_message(phone_or_uuid: str, message: str, quote_timestamp: int = None, quote_author: str = None, quote_text: str = None):
+    """Send a Signal message via signal-cli-rest-api with optional threading support"""
     url = f"{SIGNAL_CLI_REST_API_URL}/v2/send"
 
     payload = {
@@ -201,6 +201,14 @@ async def send_signal_message(phone_or_uuid: str, message: str):
         "number": SIGNAL_PHONE_NUMBER,
         "recipients": [phone_or_uuid]
     }
+
+    # Add quote for message threading
+    if quote_timestamp and quote_author:
+        payload["quote_timestamp"] = quote_timestamp
+        payload["quote_author"] = quote_author
+        if quote_text:
+            payload["quote_text"] = quote_text
+        logger.debug(f"Including quote: timestamp={quote_timestamp}, author={quote_author}")
 
     async with httpx.AsyncClient() as client:
         try:
@@ -414,11 +422,11 @@ Role: {user.get('role', 'standard')}"""
         return f"❌ Unknown command: /{cmd}\n\nUse /help to see available commands."
 
 
-async def process_signal_message(sender: str, message_text: str):
-    """Process incoming Signal message"""
+async def process_signal_message(sender: str, message_text: str, timestamp: int = None):
+    """Process incoming Signal message with optional timestamp for threading"""
     logger.info(f"Processing message from {sender}: {message_text[:50]}...")
 
-    # Keep track of original sender (UUID)
+    # Keep track of original sender (UUID) for threading
     original_sender = sender
     user_email = None
 
@@ -443,7 +451,10 @@ async def process_signal_message(sender: str, message_text: str):
 
             await send_signal_message(
                 original_sender,
-                f"✅ Successfully registered!\n\nWelcome, {user_data.get('email')}!\n\nYou can now use the bot. Try sending a message or use /help to see available commands."
+                f"✅ Successfully registered!\n\nWelcome, {user_data.get('email')}!\n\nYou can now use the bot. Try sending a message or use /help to see available commands.",
+                quote_timestamp=timestamp,
+                quote_author=original_sender,
+                quote_text=message_text
             )
             return
         else:
@@ -451,7 +462,10 @@ async def process_signal_message(sender: str, message_text: str):
             logger.warning(f"Unregistered user attempted access: {original_sender}")
             await send_signal_message(
                 original_sender,
-                "👋 Welcome to Enclave AI!\n\nPlease send your registration password to get started.\n\nContact your administrator if you don't have a registration password."
+                "👋 Welcome to Enclave AI!\n\nPlease send your registration password to get started.\n\nContact your administrator if you don't have a registration password.",
+                quote_timestamp=timestamp,
+                quote_author=original_sender,
+                quote_text=message_text
             )
             return
 
@@ -462,7 +476,10 @@ async def process_signal_message(sender: str, message_text: str):
         logger.error(f"User email {user_email} mapped but not found in config")
         await send_signal_message(
             original_sender,
-            "❌ Configuration error. Please contact your administrator."
+            "❌ Configuration error. Please contact your administrator.",
+            quote_timestamp=timestamp,
+            quote_author=original_sender,
+            quote_text=message_text
         )
         return
 
@@ -471,7 +488,13 @@ async def process_signal_message(sender: str, message_text: str):
     is_allowed, error_msg = check_rate_limit(sender, rate_limits)
 
     if not is_allowed:
-        await send_signal_message(sender, f"❌ {error_msg}")
+        await send_signal_message(
+            sender,
+            f"❌ {error_msg}",
+            quote_timestamp=timestamp,
+            quote_author=original_sender,
+            quote_text=message_text
+        )
         return
 
     # Increment rate limit
@@ -483,14 +506,26 @@ async def process_signal_message(sender: str, message_text: str):
     if command:
         # Handle command
         response = await handle_command(sender, user, command)
-        await send_signal_message(sender, response)
+        await send_signal_message(
+            sender,
+            response,
+            quote_timestamp=timestamp,
+            quote_author=original_sender,
+            quote_text=message_text
+        )
     else:
         # Get preferred model
         preferred_model = redis_client.get(f"signal:model:{sender}")
 
         # Call LLM
         response = await call_llm(user["email"], sender, message_text, preferred_model)
-        await send_signal_message(sender, response)
+        await send_signal_message(
+            sender,
+            response,
+            quote_timestamp=timestamp,
+            quote_author=original_sender,
+            quote_text=message_text
+        )
 
 
 @app.post("/webhook")
@@ -617,6 +652,9 @@ async def poll_signal_messages():
                         if message_text:
                             message_text = message_text.strip()
 
+                        # Extract timestamp for threading
+                        timestamp = envelope.get("timestamp")
+
                         if sender and message_text and sender != SIGNAL_PHONE_NUMBER:
                             # If sender is a UUID (no + prefix), try to resolve it to phone number
                             if not sender.startswith("+"):
@@ -627,8 +665,8 @@ async def poll_signal_messages():
                                 else:
                                     logger.warning(f"Could not resolve UUID {sender} to phone, using UUID")
 
-                            logger.info(f"Received message from {sender}")
-                            await process_signal_message(sender, message_text)
+                            logger.info(f"Received message from {sender} (timestamp: {timestamp})")
+                            await process_signal_message(sender, message_text, timestamp)
                         elif not sender and message_text:
                             logger.warning(f"Received message but no sender identified: {json.dumps(envelope)[:200]}")
 
