@@ -1,14 +1,18 @@
-# Enclave AI - Signal Edition
+<p align="center">
+  <img src="media/logo-alpha.png" alt="Enclave AI Logo" width="300"/>
+</p>
 
-**Privacy-first AI assistant accessible through Signal messaging**
+# Enclave AI
 
-Chat with powerful AI models through Signal while keeping your data private and under your control.
+**The AI chat platform built for those who value control over privacy, data ownership, and observability**
+
+A self-hosted system that gives organizations powerful AI capabilities while maintaining complete control over how their data is shared with providers, how you can use your context data, how your organization is utilizing AI, and what impact it is making on your work.
 
 ---
 
 ## What Is This?
 
-A self-hosted AI system that lets you interact with language models (like Llama, GPT-4, Claude) through Signal, the encrypted messaging app you already use.
+A self-hosted AI system that lets you interact with language models (like Llama, GPT-4, Claude) through Signal, the encrypted messaging app you already use and trust.
 
 **Key Features:**
 - 📱 Chat via Signal - no new apps to learn
