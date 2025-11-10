@@ -165,6 +165,59 @@ if LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY:
 "sourceNumber": null,  // ← Signal doesn't provide this
 ```
 
+### Issue 4: Message Threading (UX Issue)
+**Severity:** 🟡 Non-blocking but poor UX
+**Symptoms:**
+- User sends message to bot (+12132451740)
+- Bot's reply appears in a separate thread labeled "Unknown Contact"
+- Messages not properly threaded in the same conversation
+
+**Root Cause:** Unknown - possibilities:
+1. Bot doesn't have user's contact info saved
+2. Signal-cli not properly associating reply with incoming message thread
+3. Missing `quote` or `timestamp` in reply message payload
+
+**Current Code:**
+```python
+# signal_adapter.py - send_signal_message()
+payload = {
+    "message": message,
+    "number": SIGNAL_PHONE_NUMBER,
+    "recipients": [phone_or_uuid]
+}
+```
+
+**Potential Fixes to Try:**
+1. **Add quote/timestamp to reply** - Signal uses this for threading:
+```python
+payload = {
+    "message": message,
+    "number": SIGNAL_PHONE_NUMBER,
+    "recipients": [phone_or_uuid],
+    "quote": {
+        "id": original_message_timestamp,
+        "author": sender_uuid,
+        "text": original_message_text
+    }
+}
+```
+
+2. **Save contacts in signal-cli:**
+```bash
+# Might need to explicitly add user as contact
+curl -X PUT http://localhost:8080/v1/contacts/${SIGNAL_PHONE_NUMBER} \
+  -d '{"number": "+13236973806", "name": "Ryan"}'
+```
+
+3. **Check signal-cli-rest-api threading options:**
+   - Review `/v2/send` endpoint parameters
+   - Look for `inReplyTo` or `threadId` parameters
+
+**Next Steps:**
+1. Capture original message `timestamp` from incoming envelope
+2. Include it in reply payload as quote/reference
+3. Test if replies now appear in same thread
+
 ---
 
 ## 📋 System Architecture
@@ -361,24 +414,30 @@ curl http://localhost:4000/health  # LiteLLM (currently failing)
 
 ## 🎯 Next Session Goals
 
-1. **Fix LiteLLM database connection** (highest priority)
+1. **Fix LiteLLM database connection** (highest priority - blocking)
    - Debug postgres authentication
    - Or bypass LiteLLM and connect admin-service → Ollama directly
 
-2. **Test end-to-end flow**
+2. **Fix message threading UX** (high priority - poor UX)
+   - Add quote/timestamp to replies for proper threading
+   - Test replies appear in same conversation
+   - Consider adding contacts to signal-cli
+
+3. **Test end-to-end flow**
    - Send message → register with password → chat with AI
    - Verify conversation context works
    - Test rate limiting
+   - Verify messages thread properly
 
-3. **Fix Langfuse** (optional, for observability)
+4. **Fix Langfuse** (optional, for observability)
    - Debug langfuse container startup
    - Or use Langfuse Cloud instead
 
-4. **Update add-user.sh script**
+5. **Update add-user.sh script**
    - Generate random passwords
    - Add password field to user creation
 
-5. **Documentation**
+6. **Documentation**
    - Update QUICKSTART.md with password flow
    - Create user onboarding guide
    - Document password generation best practices
