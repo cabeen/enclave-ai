@@ -1,0 +1,7 @@
+BOT_PHONE_NUMBER=+12132451740
+
+curl -X POST -H "Content-Type: application/json" \
+    -d '{"captcha": "${CAPTCHA}", "use_voice": false}' \
+    http://localhost:8080/v1/register/${BOT_PHONE_NUMBER}
+
+curl -X POST http://localhost:8080/v1/register/${BOT_PHONE_NUMBER}/verify/${VERIFICATION_CODE}

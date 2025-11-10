@@ -76,20 +76,74 @@ ollama pull llama3.1:8b
 
 ### Step 6: Register Signal Bot
 
-```bash
-# Register your Signal bot number
-./scripts/register-signal.sh +1234567890
+Signal requires CAPTCHA for all new phone number registrations.
 
-# Follow prompts to enter verification code from SMS
+**1. Get CAPTCHA token:**
+   - Open https://signalcaptchas.org/registration/generate.html
+   - Complete the CAPTCHA challenge
+   - Right-click "Open Signal" button → "Copy Link"
+   - Extract the part **after** `signalcaptcha://` (starts with `signal-hcaptcha...`)
+
+**2. Register your bot number:**
+
+```bash
+# Set your bot's phone number
+BOT_PHONE_NUMBER=+12132451740  # Replace with your bot's number
+
+# Register with CAPTCHA
+curl -X POST -H "Content-Type: application/json" \
+    -d '{"captcha": "signal-hcaptcha-...YOUR_TOKEN_HERE...", "use_voice": false}' \
+    http://localhost:8080/v1/register/${BOT_PHONE_NUMBER}
+```
+
+**3. Verify with SMS code:**
+
+Check your phone/Google Voice for the 6-digit verification code, then:
+
+```bash
+# Verify registration (replace 123456 with your code)
+VERIFICATION_CODE=123456
+curl -X POST http://localhost:8080/v1/register/${BOT_PHONE_NUMBER}/verify/${VERIFICATION_CODE}
+```
+
+**4. Confirm registration:**
+
+```bash
+# Check that bot is registered
+curl http://localhost:8080/v1/accounts
+
+# Should see your bot number in the list
 ```
 
 ### Step 7: Add Your User
 
-```bash
-# Add yourself as a user
-./scripts/add-user.sh your@email.com +19876543210 admin
+Edit `docker/services/admin-control/organization_config.py` and add yourself:
 
-# This creates entry in organization_config.py
+```python
+ORGANIZATION_CONFIG = {
+    "your@email.com": {
+        "role": "admin",
+        "litellm_key": "sk-user-unique-id",  # Make this unique
+        "allowed_models": ["*"],  # All models, or list specific ones
+        "monthly_budget": 1000.00,
+        "privacy_mode": "flexible",
+        "cloud_allowed": True,
+        "signal_enabled": True,
+        "registration_password": "mountain-river-2024",  # Give this to user
+        "password_used": False,  # Will be set to True after registration
+        "signal_rate_limits": {
+            "messages_per_hour": 50,
+            "messages_per_day": 500
+        }
+    }
+}
+```
+
+Then restart admin-service:
+
+```bash
+cd docker
+docker-compose restart admin-service
 ```
 
 ### Step 8: Verify Deployment
@@ -107,16 +161,33 @@ ollama pull llama3.1:8b
 
 ### Step 9: Test It!
 
+**First Time Setup (Register with your password):**
+
 1. Open Signal on your phone
-2. Send message to bot number: `Hello`
-3. Wait 10-15 seconds (polling interval)
-4. Receive AI response!
+2. Send **any message** to bot number: `Hello`
+3. Bot replies: "👋 Welcome! Please send your registration password"
+4. Send your password: `mountain-river-2024`
+5. Bot replies: "✅ Successfully registered! You can now use the bot"
+
+**Now you can chat!**
+
+6. Send a message: `What is the capital of France?`
+7. Receive AI response!
+
+**Available Commands:**
+- `/help` - Show all commands
+- `/models` - List available AI models
+- `/model ollama/llama3.1:8b` - Switch models
+- `/usage` - Check your usage stats
+- `/clear` - Clear conversation history
 
 **Monitor logs:**
 ```bash
 cd docker
 docker-compose logs -f signal-adapter
 ```
+
+**Note:** Once you're registered, you don't need the password again. The system remembers your Signal ID.
 
 ## AWS Deployment (Production)
 
