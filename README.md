@@ -31,28 +31,7 @@ A self-hosted AI system that lets you interact with language models (like Llama,
 
 ---
 
-## Quick Start
-
-```bash
-# 1. Clone repository
-git clone https://github.com/yourusername/enclave-ai.git
-cd enclave-ai
-
-# 2. Copy and configure environment
-cp .env.example .env
-# Edit .env with your settings
-
-# 3. Start services
-docker-compose up -d
-
-# 4. Register Signal bot (interactive)
-./scripts/register-signal.sh +1234567890
-
-# 5. Send a message via Signal
-# Message your bot number and get a response!
-```
-
-**Full setup takes ~30 minutes.** See [Implementation Guide](./docs/IMPLEMENTATION.md) for details.
+**Ready to get started?** → **[🚀 Quick Start Guide](./QUICKSTART.md)** (30 minutes)
 
 ---
 

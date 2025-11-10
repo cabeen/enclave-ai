@@ -690,21 +690,26 @@ Use background tasks for long-running connections. Don't block the main event lo
 ### 16. Document Everything Immediately
 
 **What Worked:**
-Creating `SIGNAL_IMPLEMENTATION_STATUS.md` to track:
-- Completed components
-- Outstanding issues
-- Error messages and solutions
-- Testing checklist
-- Architecture diagrams
+Creating comprehensive documentation (like this file) to track:
+- Completed components and features
+- Outstanding issues and blockers
+- Error messages and their solutions
+- Testing checklist and results
+- Architecture diagrams and decisions
+- Lessons learned and best practices
 
 **Benefits:**
 - Easy to resume work after breaks
-- Clear record of decisions
-- Onboarding new developers
+- Clear record of decisions and trade-offs
+- Faster onboarding for new developers
 - Reference for similar projects
+- Reduces repeated debugging of same issues
 
 **Key Takeaway:**
 Document roadblocks and solutions immediately while context is fresh. Future you will thank you.
+
+**Example:**
+This LESSONS.md file itself is the result of documenting 17+ roadblocks encountered during development. It turned an 8-hour debugging session into a <3-hour setup guide for future users.
 
 ---
 
@@ -786,6 +791,259 @@ Implement health checks for all services. Docker can automatically manage unheal
    - Bottom-up testing (Ollama → LiteLLM → Admin → Signal)
    - Validate each integration point independently
    - Only test end-to-end after layers work
+
+---
+
+## 🍎 Platform-Specific Lessons: macOS
+
+### 18. macOS Port Conflicts
+
+**Problem:**
+macOS Control Center uses port 7000 for AFS (Apple File Server).
+
+**Symptoms:**
+```
+Error: bind: address already in use
+```
+
+**Solution:**
+Changed Signal Adapter to use port 7100 instead:
+```yaml
+# docker-compose.yml
+signal-adapter:
+  ports:
+    - "7100:7000"  # Host 7100 → Container 7000
+```
+
+**Key Takeaway:**
+Check for platform-specific port conflicts. Common macOS reserved ports:
+- 7000: Control Center (AFS)
+- 5000: AirPlay Receiver
+- 3000: Various development servers
+
+**References:**
+- `docker/docker-compose.yml:signal-adapter.ports`
+
+---
+
+### 19. Docker Volumes vs Host Paths on macOS
+
+**Problem:**
+Linux host paths like `/mnt/data/postgres` don't exist on macOS.
+
+**Failed Approach:**
+```yaml
+volumes:
+  - /mnt/data/postgres:/var/lib/postgresql/data  # ❌ Mac doesn't have /mnt
+```
+
+**Solution:**
+Use Docker-managed named volumes:
+```yaml
+volumes:
+  postgres-data:  # Define at bottom of docker-compose.yml
+
+services:
+  postgres:
+    volumes:
+      - postgres-data:/var/lib/postgresql/data  # ✅ Works everywhere
+```
+
+**Benefits:**
+- ✅ Cross-platform (Mac, Linux, Windows)
+- ✅ Managed by Docker automatically
+- ✅ Better performance on macOS
+- ✅ Easy backup with `docker volume` commands
+
+**Key Takeaway:**
+Always use named volumes for cross-platform compatibility. Avoid absolute host paths.
+
+**References:**
+- `docker/docker-compose.yml:volumes`
+
+---
+
+### 20. Environment File Loading in Docker Compose
+
+**Problem:**
+Docker Compose looks for `.env` in the same directory as `docker-compose.yml`, not the parent directory.
+
+**Symptoms:**
+```
+WARN[0000] variable SIGNAL_PHONE_NUMBER not set
+```
+
+**Solution Option 1 - Symlink (Recommended):**
+```bash
+cd docker
+ln -sf ../.env .env
+```
+
+**Solution Option 2 - Explicit Flag:**
+```bash
+docker-compose --env-file ../.env up -d
+```
+
+**Key Takeaway:**
+Create a symlink to the root `.env` file in the `docker/` directory for seamless environment variable loading.
+
+**References:**
+- `.gitignore` includes `*.env` to ignore symlinks
+
+---
+
+### 21. Phone Number Sanitization
+
+**Problem:**
+Copy-pasting phone numbers from web interfaces (Google Voice) can include invisible Unicode characters, leading to registration failures.
+
+**Symptoms:**
+```
+Error: Invalid phone number format
+# But the phone number looks correct visually!
+```
+
+**Solution:**
+All scripts now sanitize phone number input:
+```bash
+# Strip all whitespace and non-digit characters (except +)
+PHONE_NUMBER=$(echo "$PHONE_NUMBER" | tr -d '[:space:]' | tr -cd '+0-9')
+```
+
+**Key Takeaway:**
+Always sanitize user input, especially when copy-pasting from web UIs. Invisible characters are real.
+
+**References:**
+- `scripts/generate-env.sh`
+- `scripts/register-signal.sh`
+- `scripts/add-user.sh`
+
+---
+
+## 💰 Cost Optimization Strategies
+
+### Free Tier (Local Only)
+**Configuration:**
+- Set `cloud_allowed: False` in organization_config
+- Use only Ollama models
+- **Cost:** $0/month (electricity only)
+- **Trade-off:** Slower responses, need powerful hardware
+
+### Hybrid (Recommended)
+**Configuration:**
+- 90% local (Ollama for simple queries)
+- 10% cloud (complex reasoning tasks)
+- Auto-routing based on query complexity
+- **Cost:** $5-20/user/month
+- **Trade-off:** Balanced cost/performance
+
+### Cloud Only
+**Configuration:**
+- All requests to OpenAI/Anthropic/Gemini
+- No local hardware required
+- Perfect for laptops/low-power devices
+- **Cost:** $20-50/user/month
+- **Trade-off:** Higher cost, but no hardware needed
+
+**Implementation:**
+```python
+# organization_config.py
+"user@example.com": {
+    "privacy_mode": "strict",     # Local only (free)
+    "privacy_mode": "balanced",   # Hybrid (recommended)
+    "privacy_mode": "flexible",   # Cloud allowed
+}
+```
+
+---
+
+## 🔒 Production Security Checklist
+
+### Before Production Deployment
+
+**Infrastructure:**
+- [ ] Add HTTPS reverse proxy (nginx/Caddy)
+- [ ] Configure firewall rules (block all ports except HTTPS)
+- [ ] Enable Docker secret management
+- [ ] Set up SSL certificates (Let's Encrypt)
+
+**Secrets Management:**
+- [ ] Move .env to AWS Secrets Manager / HashiCorp Vault
+- [ ] Rotate all keys and passwords
+- [ ] Never commit secrets to git (verify .gitignore)
+- [ ] Use different secrets for dev/staging/prod
+
+**Monitoring & Backup:**
+- [ ] Set up monitoring/alerting (Grafana, CloudWatch)
+- [ ] Configure automated backups (PostgreSQL, Redis)
+- [ ] Test restore procedures
+- [ ] Set up log aggregation (ELK, CloudWatch Logs)
+
+**Access Control:**
+- [ ] Implement IP whitelist for admin endpoints
+- [ ] Enable MFA for admin accounts
+- [ ] Audit user permissions regularly
+- [ ] Document incident response procedures
+
+**Testing:**
+- [ ] Load test with expected user count
+- [ ] Test rate limiting behavior
+- [ ] Verify budget enforcement
+- [ ] Test error handling paths
+
+---
+
+## 📊 Service Ports Reference
+
+| Service | Port | URL | Public Access |
+|---------|------|-----|---------------|
+| **Signal Adapter** | 7100 | http://localhost:7100 | Internal Only |
+| **Admin Service** | 8000 | http://localhost:8000 | Internal Only |
+| **LiteLLM** | 4000 | http://localhost:4000 | Internal Only |
+| **Signal CLI API** | 8080 | http://localhost:8080 | Internal Only |
+| **PostgreSQL** | 5432 | localhost:5432 | Internal Only |
+| **Redis** | 6379 | localhost:6379 | Internal Only |
+| **Langfuse** | 3001 | http://localhost:3001 | **Public** (Optional) |
+
+**Notes:**
+- Port 7100 used instead of 7000 due to macOS Control Center conflict
+- Only Langfuse dashboard should be exposed publicly (optional)
+- All other services should remain internal
+
+**Health Check Endpoints:**
+- Signal Adapter: `http://localhost:7100/health`
+- Admin Service: `http://localhost:8000/health`
+- LiteLLM: `http://localhost:4000/health`
+- Signal CLI: `http://localhost:8080/v1/about`
+
+---
+
+## ⚡ Performance Optimization
+
+### Known Limitations
+
+**Message Polling Delay:**
+- **Interval:** 10 seconds (configurable)
+- **Expected latency:** 10-20 seconds for message → response
+- **Why:** Signal Adapter polls Signal CLI every 10s
+- **Improvement:** Can be reduced to 5s if needed (trade-off: higher CPU usage)
+
+**First Message After Startup:**
+- May take 10-20 seconds
+- Subsequent messages faster due to warm LLM connections
+- Ollama model loading time varies by model size
+
+**Docker on macOS:**
+- Enable VirtioFS for better file I/O performance
+  - Docker Desktop → Preferences → General → "Use VirtioFS"
+- Allocate sufficient resources:
+  - Recommended: 4-6 GB RAM, 2-4 CPUs
+  - For 70B models: 64+ GB RAM, 8+ CPUs
+
+**Ollama Performance:**
+- 8B models: Fast on any modern CPU (2-3 tokens/sec)
+- 70B models: Requires 48GB+ RAM or GPU (0.5-1 token/sec CPU-only)
+- GPU acceleration: 10-50x faster than CPU
 
 ---
 

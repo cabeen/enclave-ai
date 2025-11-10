@@ -114,45 +114,7 @@ Response sent back via Signal
 
 ---
 
-## Quick Start
-
-### Prerequisites
-- Linux server or Mac with Docker (for hosting)
-- Signal account (for the bot)
-- Optional: AWS/Azure account for cloud models
-- Optional: GPU for faster local models (not required)
-
-### 5-Minute Setup
-
-1. **Clone and configure**
-   ```bash
-   git clone https://github.com/yourusername/enclave-ai.git
-   cd enclave-ai
-   cp .env.example .env
-   # Edit .env with your settings
-   ```
-
-2. **Start the system**
-   ```bash
-   docker-compose up -d
-   ```
-
-3. **Register Signal bot**
-   ```bash
-   ./scripts/register-signal.sh +1234567890
-   ```
-
-4. **Add your phone to whitelist**
-   ```bash
-   ./scripts/add-user.sh "your@email.com" "+1987654321"
-   ```
-
-5. **Send a message**
-   - Open Signal on your phone
-   - Message the bot number: "Hello"
-   - Get a response from your AI!
-
-See [IMPLEMENTATION.md](./IMPLEMENTATION.md) for detailed setup instructions.
+**Ready to deploy?** → See **[QUICKSTART.md](../QUICKSTART.md)** for step-by-step setup.
 
 ---
 
