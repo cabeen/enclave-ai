@@ -12,6 +12,7 @@ app = FastAPI(title="Enclave AI Admin Control Service")
 
 # Configuration
 LITELLM_URL = os.getenv("LITELLM_URL", "http://localhost:4000")
+LITELLM_MASTER_KEY = os.getenv("LITELLM_MASTER_KEY")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
 
@@ -112,9 +113,9 @@ async def chat_completions(request: Request):
         except Exception as e:
             print(f"WARNING: Langfuse trace creation failed: {e}", file=sys.stderr)
 
-    # Forward to LiteLLM with user's dedicated API key
+    # Forward to LiteLLM with master key (admin-service handles user auth)
     headers = {
-        "Authorization": f"Bearer {user_config['litellm_key']}",
+        "Authorization": f"Bearer {LITELLM_MASTER_KEY}",
         "Content-Type": "application/json"
     }
 

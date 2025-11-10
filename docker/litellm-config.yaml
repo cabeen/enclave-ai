@@ -144,27 +144,41 @@ general_settings:
     port: 6379
     ttl: 3600
 
-# Per-API-key budgets (optional - requires database)
-# Uncomment to enable budget tracking
-# api_key_config:
-#   sk-org-admin-001:
-#     user_id: "admin@organization.com"
-#     max_budget: 1000.00
-#     budget_duration: "30d"
-#     models: ["*"]
-#
-#   sk-org-user-001:
-#     user_id: "user@organization.com"
-#     max_budget: 100.00
-#     budget_duration: "30d"
-#     models:
-#       - "ollama/llama3.1:8b"
-#       - "ollama/llama3.1:70b"
-#       - "ollama/mistral:7b"
-#       - "gpt-3.5-turbo"
-#       - "anthropic/claude-3-sonnet-20240229"
-#       - "gemini/gemini-1.5-flash"
-#       - "gemini/gemini-pro"
-#       - "bedrock/anthropic.claude-3-haiku-20240307-v1:0"
-#       - "bedrock/anthropic.claude-3-sonnet-20240229-v1:0"
-#       - "bedrock/meta.llama3-8b-instruct-v1:0"
+# Per-API-key budgets (static configuration)
+litellm_settings:
+  drop_params: true
+  success_callback: ["langfuse"]
+
+# User API keys configuration
+api_keys:
+  - key: sk-user-2ccffddf
+    user_id: cabeen@gmail.com
+    max_budget: 1000.00
+    budget_duration: 30d
+    models:
+      - "*"
+
+  - key: sk-admin-001
+    user_id: admin@example.com
+    max_budget: 1000.00
+    budget_duration: 30d
+    models:
+      - "*"
+
+  - key: sk-user-001
+    user_id: user@example.com
+    max_budget: 100.00
+    budget_duration: 30d
+    models:
+      - "ollama/llama3.1:8b"
+      - "ollama/llama3.1:70b"
+      - "ollama/mistral:7b"
+      - "gpt-3.5-turbo"
+
+  - key: sk-child-001
+    user_id: child@example.com
+    max_budget: 0.00
+    budget_duration: 30d
+    models:
+      - "ollama/llama3.1:8b"
+      - "ollama/mistral:7b"
