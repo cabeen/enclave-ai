@@ -13,8 +13,18 @@ app = FastAPI(title="Enclave AI Admin Control Service")
 # Configuration
 LITELLM_URL = os.getenv("LITELLM_URL", "http://localhost:4000")
 LITELLM_MASTER_KEY = os.getenv("LITELLM_MASTER_KEY")
+OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
+
+# TEMPORARY WORKAROUND: Bypass LiteLLM and call Ollama directly
+# Reason: After postgres volume recreation, LiteLLM requires API keys in database
+#         but we can't create keys without a valid key (chicken-and-egg problem)
+# TODO: Fix LiteLLM authentication properly:
+#       1. Create initial admin key via database insert or management command
+#       2. Use that key to generate user keys via API
+#       3. Remove this workaround and restore LiteLLM proxy
+USE_OLLAMA_DIRECT = True
 
 # Initialize Langfuse (optional - disable if keys not provided or initialization fails)
 langfuse = None
@@ -113,45 +123,92 @@ async def chat_completions(request: Request):
         except Exception as e:
             print(f"WARNING: Langfuse trace creation failed: {e}", file=sys.stderr)
 
-    # Forward to LiteLLM with master key (admin-service handles user auth)
-    headers = {
-        "Authorization": f"Bearer {LITELLM_MASTER_KEY}",
-        "Content-Type": "application/json"
-    }
+    # Choose backend: Ollama direct or LiteLLM
+    if USE_OLLAMA_DIRECT and model.startswith("ollama/"):
+        # Direct Ollama call (temporary workaround)
+        ollama_model = model.replace("ollama/", "")
+        ollama_body = {
+            "model": ollama_model,
+            "messages": messages,
+            "stream": False
+        }
 
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                f"{LITELLM_URL}/chat/completions",
-                json=body,
-                headers=headers,
-                timeout=60.0
-            )
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{OLLAMA_HOST}/v1/chat/completions",
+                    json=ollama_body,
+                    timeout=120.0
+                )
+                response.raise_for_status()
+                result = response.json()
 
-            response.raise_for_status()
-            result = response.json()
+                # Log to Langfuse if enabled
+                if LANGFUSE_ENABLED and trace:
+                    try:
+                        trace.generation(
+                            name="llm-call",
+                            model=model,
+                            input=messages,
+                            output=result.get("choices", [{}])[0].get("message"),
+                            usage={
+                                "input": result.get("usage", {}).get("prompt_tokens"),
+                                "output": result.get("usage", {}).get("completion_tokens")
+                            }
+                        )
+                    except Exception as e:
+                        print(f"WARNING: Langfuse logging failed: {e}", file=sys.stderr)
 
-            # Log to Langfuse
-            generation = trace.generation(
-                name="llm-call",
-                model=model,
-                input=messages,
-                output=result.get("choices", [{}])[0].get("message"),
-                usage={
-                    "input": result.get("usage", {}).get("prompt_tokens"),
-                    "output": result.get("usage", {}).get("completion_tokens")
-                }
-            )
+                return result
 
-            return result
+        except httpx.HTTPStatusError as e:
+            raise HTTPException(status_code=e.response.status_code, detail=f"Ollama error: {str(e)}")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Ollama connection error: {str(e)}")
+    else:
+        # Forward to LiteLLM with master key (admin-service handles user auth)
+        headers = {
+            "Authorization": f"Bearer {LITELLM_MASTER_KEY}",
+            "Content-Type": "application/json"
+        }
 
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code == 429:
-            raise HTTPException(
-                status_code=429,
-                detail="Monthly budget exceeded. Please contact admin."
-            )
-        raise HTTPException(status_code=e.response.status_code, detail=str(e))
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{LITELLM_URL}/chat/completions",
+                    json=body,
+                    headers=headers,
+                    timeout=60.0
+                )
+
+                response.raise_for_status()
+                result = response.json()
+
+                # Log to Langfuse
+                if LANGFUSE_ENABLED and trace:
+                    try:
+                        trace.generation(
+                            name="llm-call",
+                            model=model,
+                            input=messages,
+                            output=result.get("choices", [{}])[0].get("message"),
+                            usage={
+                                "input": result.get("usage", {}).get("prompt_tokens"),
+                                "output": result.get("usage", {}).get("completion_tokens")
+                            }
+                        )
+                    except Exception as e:
+                        print(f"WARNING: Langfuse logging failed: {e}", file=sys.stderr)
+
+                return result
+
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 429:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Monthly budget exceeded. Please contact admin."
+                )
+            raise HTTPException(status_code=e.response.status_code, detail=str(e))
 
 
 @app.get("/health")

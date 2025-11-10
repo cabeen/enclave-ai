@@ -120,7 +120,7 @@ model_list:
       aws_region_name: ${AWS_REGION}
 
 general_settings:
-  master_key: ${LITELLM_MASTER_KEY}
+  # master_key is loaded from LITELLM_MASTER_KEY environment variable
 
   # Langfuse integration
   success_callback: ["langfuse"]
