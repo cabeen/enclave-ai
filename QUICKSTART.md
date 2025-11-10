@@ -11,40 +11,24 @@ Get your Signal AI bot running in 30 minutes.
 
 ## Quick Setup (Local)
 
-### Step 1: Clone and Configure
+### Step 1: Clone Repository
 
 ```bash
 # Clone repository
 git clone https://github.com/yourusername/enclave-ai.git
 cd enclave-ai
-
-# Copy environment template
-cp .env.example .env
 ```
 
-### Step 2: Generate Secrets
+### Step 2: Generate Environment Configuration
 
 ```bash
-# Generate secure random values
-export POSTGRES_PASSWORD=$(openssl rand -hex 16)
-export LITELLM_MASTER_KEY=$(openssl rand -hex 32)
-export NEXTAUTH_SECRET=$(openssl rand -hex 32)
-export SALT=$(openssl rand -hex 16)
-export LANGFUSE_PUBLIC_KEY=pk-lf-$(openssl rand -hex 8)
-export LANGFUSE_SECRET_KEY=sk-lf-$(openssl rand -hex 16)
+# Interactive script to generate .env with secure secrets
+./scripts/generate-env.sh
 
-# Update .env file
-cat >> .env << EOF
-POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
-NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
-SALT=${SALT}
-LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
-EOF
-
-# Set your Signal bot number
-echo "SIGNAL_PHONE_NUMBER=+1234567890" >> .env
+# This will:
+# - Generate secure random passwords and keys
+# - Ask for your Signal bot phone number
+# - Create .env file with all required configuration
 ```
 
 ### Step 3: Start Services
@@ -99,12 +83,31 @@ ollama pull llama3.1:8b
 # This creates entry in organization_config.py
 ```
 
-### Step 7: Test It!
+### Step 7: Verify Deployment
+
+```bash
+# Run comprehensive deployment test
+./scripts/test-deployment.sh
+
+# This checks:
+# - All containers running
+# - Services healthy
+# - Signal bot registered
+# - Users configured
+```
+
+### Step 8: Test It!
 
 1. Open Signal on your phone
 2. Send message to bot number: `Hello`
-3. Wait 3-5 seconds
+3. Wait 10-15 seconds (polling interval)
 4. Receive AI response!
+
+**Monitor logs:**
+```bash
+cd docker
+docker-compose logs -f signal-adapter
+```
 
 ## AWS Deployment (Production)
 

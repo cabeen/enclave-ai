@@ -1,0 +1,491 @@
+"""
+Signal Adapter Service for Enclave AI
+Bridges Signal messaging with the Admin Control Service
+"""
+
+from fastapi import FastAPI, Request, HTTPException, BackgroundTasks
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
+import httpx
+import redis
+import json
+import os
+import logging
+from datetime import datetime, timedelta
+
+# Configure logging
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logger = logging.getLogger(__name__)
+
+app = FastAPI(title="Enclave AI - Signal Adapter")
+
+# Configuration
+SIGNAL_CLI_REST_API_URL = os.getenv("SIGNAL_CLI_REST_API_URL", "http://signal-cli-rest-api:8080")
+SIGNAL_PHONE_NUMBER = os.getenv("SIGNAL_PHONE_NUMBER")
+ADMIN_SERVICE_URL = os.getenv("ADMIN_SERVICE_URL", "http://admin-service:8000")
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
+
+# Redis connection
+redis_client = redis.Redis(
+    host=REDIS_HOST,
+    port=REDIS_PORT,
+    password=REDIS_PASSWORD if REDIS_PASSWORD else None,
+    decode_responses=True
+)
+
+# Context TTL (24 hours)
+CONTEXT_TTL = 86400
+
+
+class SignalMessage(BaseModel):
+    """Incoming Signal message from signal-cli-rest-api webhook"""
+    envelope: Dict[str, Any]
+
+
+class SignalCommand(BaseModel):
+    """Parsed Signal command"""
+    command: str
+    args: List[str] = []
+
+
+def parse_command(text: str) -> Optional[SignalCommand]:
+    """Parse Signal message for commands"""
+    text = text.strip()
+    if not text.startswith("/"):
+        return None
+
+    parts = text[1:].split(maxsplit=1)
+    command = parts[0].lower()
+    args = parts[1].split() if len(parts) > 1 else []
+
+    return SignalCommand(command=command, args=args)
+
+
+def get_conversation_key(phone_number: str) -> str:
+    """Get Redis key for conversation context"""
+    return f"signal:context:{phone_number}"
+
+
+def get_rate_limit_key(phone_number: str, window: str) -> str:
+    """Get Redis key for rate limiting"""
+    return f"signal:ratelimit:{phone_number}:{window}"
+
+
+def get_conversation_context(phone_number: str) -> List[Dict]:
+    """Retrieve conversation context from Redis"""
+    key = get_conversation_key(phone_number)
+    context_json = redis_client.get(key)
+
+    if context_json:
+        return json.loads(context_json)
+    return []
+
+
+def save_conversation_context(phone_number: str, context: List[Dict]):
+    """Save conversation context to Redis"""
+    key = get_conversation_key(phone_number)
+    redis_client.setex(
+        key,
+        CONTEXT_TTL,
+        json.dumps(context)
+    )
+
+
+def add_to_context(phone_number: str, role: str, content: str):
+    """Add message to conversation context"""
+    context = get_conversation_context(phone_number)
+    context.append({
+        "role": role,
+        "content": content,
+        "timestamp": datetime.utcnow().isoformat()
+    })
+
+    # Keep only last 20 messages (10 exchanges)
+    if len(context) > 20:
+        context = context[-20:]
+
+    save_conversation_context(phone_number, context)
+
+
+def clear_context(phone_number: str):
+    """Clear conversation context"""
+    key = get_conversation_key(phone_number)
+    redis_client.delete(key)
+
+
+def check_rate_limit(phone_number: str, limits: Dict[str, int]) -> tuple[bool, str]:
+    """
+    Check if user is within rate limits
+    Returns: (is_allowed, error_message)
+    """
+    # Check hourly limit
+    hour_key = get_rate_limit_key(phone_number, "hour")
+    hour_count = redis_client.get(hour_key)
+
+    if hour_count and int(hour_count) >= limits.get("messages_per_hour", 50):
+        return False, "Hourly message limit reached. Please try again later."
+
+    # Check daily limit
+    day_key = get_rate_limit_key(phone_number, "day")
+    day_count = redis_client.get(day_key)
+
+    if day_count and int(day_count) >= limits.get("messages_per_day", 500):
+        return False, "Daily message limit reached. Please try again tomorrow."
+
+    return True, ""
+
+
+def increment_rate_limit(phone_number: str):
+    """Increment rate limit counters"""
+    hour_key = get_rate_limit_key(phone_number, "hour")
+    day_key = get_rate_limit_key(phone_number, "day")
+
+    # Increment hourly counter (1 hour TTL)
+    redis_client.incr(hour_key)
+    redis_client.expire(hour_key, 3600)
+
+    # Increment daily counter (24 hour TTL)
+    redis_client.incr(day_key)
+    redis_client.expire(day_key, 86400)
+
+
+async def send_signal_message(phone_number: str, message: str):
+    """Send a Signal message via signal-cli-rest-api"""
+    url = f"{SIGNAL_CLI_REST_API_URL}/v2/send"
+
+    payload = {
+        "message": message,
+        "number": SIGNAL_PHONE_NUMBER,
+        "recipients": [phone_number]
+    }
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(url, json=payload, timeout=30.0)
+            response.raise_for_status()
+            logger.info(f"Sent message to {phone_number}")
+        except Exception as e:
+            logger.error(f"Failed to send message to {phone_number}: {e}")
+            raise
+
+
+async def get_user_by_phone(phone_number: str) -> Optional[Dict]:
+    """Get user configuration from admin service by phone number"""
+    url = f"{ADMIN_SERVICE_URL}/signal/user/{phone_number}"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(url, timeout=10.0)
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return response.json()
+        except Exception as e:
+            logger.error(f"Failed to get user by phone {phone_number}: {e}")
+            return None
+
+
+async def call_llm(user_email: str, phone_number: str, message: str, model: Optional[str] = None) -> str:
+    """Call admin service to get LLM response"""
+    # Get conversation context
+    context = get_conversation_context(phone_number)
+
+    # Build messages array
+    messages = []
+    for msg in context:
+        messages.append({
+            "role": msg["role"],
+            "content": msg["content"]
+        })
+
+    # Add current user message
+    messages.append({
+        "role": "user",
+        "content": message
+    })
+
+    # Call admin service
+    url = f"{ADMIN_SERVICE_URL}/v1/chat/completions"
+
+    payload = {
+        "model": model or "ollama/llama3.1:8b",
+        "messages": messages
+    }
+
+    headers = {
+        "X-User-Email": user_email,
+        "X-Signal-Phone": phone_number,
+        "Content-Type": "application/json"
+    }
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(url, json=payload, headers=headers, timeout=120.0)
+            response.raise_for_status()
+            result = response.json()
+
+            # Extract assistant response
+            assistant_message = result["choices"][0]["message"]["content"]
+
+            # Save to context
+            add_to_context(phone_number, "user", message)
+            add_to_context(phone_number, "assistant", assistant_message)
+
+            return assistant_message
+
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 403:
+                return "❌ You don't have permission to use that model."
+            elif e.response.status_code == 429:
+                return "❌ Budget limit reached. Please contact your administrator."
+            else:
+                logger.error(f"LLM call failed: {e}")
+                return "❌ Sorry, there was an error processing your request."
+        except Exception as e:
+            logger.error(f"LLM call failed: {e}")
+            return "❌ Sorry, there was an error processing your request."
+
+
+async def handle_command(phone_number: str, user: Dict, command: SignalCommand) -> str:
+    """Handle Signal bot commands"""
+    cmd = command.command
+
+    if cmd == "help":
+        return """🤖 **Enclave AI Commands**
+
+/help - Show this help message
+/models - List available models
+/model <name> - Switch to a specific model
+/usage - Show your usage statistics
+/status - Show current model and settings
+/clear - Clear conversation context
+/new - Start a new conversation
+
+Just send a message to chat with the AI!"""
+
+    elif cmd == "models":
+        allowed_models = user.get("allowed_models", [])
+        if "*" in allowed_models:
+            models_list = "All models available"
+        else:
+            models_list = "\n".join([f"• {m}" for m in allowed_models])
+
+        return f"📋 **Available Models:**\n\n{models_list}"
+
+    elif cmd == "model":
+        if not command.args:
+            return "❌ Usage: /model <model_name>\n\nUse /models to see available models."
+
+        model_name = command.args[0]
+        # Store preferred model in Redis
+        redis_client.setex(f"signal:model:{phone_number}", CONTEXT_TTL, model_name)
+        return f"✅ Switched to model: {model_name}"
+
+    elif cmd == "usage":
+        # Get usage stats from admin service
+        url = f"{ADMIN_SERVICE_URL}/user/{user['email']}/stats"
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.get(url, timeout=10.0)
+                response.raise_for_status()
+                stats = response.json()
+
+                return f"""📊 **Usage Statistics**
+
+Budget: ${stats['budget']:.2f}/month
+Current spend: ${stats['current_spend']:.2f}
+Remaining: ${stats['remaining']:.2f}
+Requests: {stats['requests_count']}"""
+            except:
+                return "❌ Could not retrieve usage statistics."
+
+    elif cmd == "status":
+        current_model = redis_client.get(f"signal:model:{phone_number}") or "ollama/llama3.1:8b"
+        context_count = len(get_conversation_context(phone_number))
+
+        return f"""⚙️ **Current Status**
+
+Model: {current_model}
+Context: {context_count} messages
+Privacy: {user.get('privacy_mode', 'balanced')}
+Role: {user.get('role', 'standard')}"""
+
+    elif cmd in ["clear", "new"]:
+        clear_context(phone_number)
+        return "✅ Conversation cleared. Starting fresh!"
+
+    else:
+        return f"❌ Unknown command: /{cmd}\n\nUse /help to see available commands."
+
+
+async def process_signal_message(sender: str, message_text: str):
+    """Process incoming Signal message"""
+    logger.info(f"Processing message from {sender}: {message_text[:50]}...")
+
+    # Get user by phone number
+    user = await get_user_by_phone(sender)
+
+    if not user:
+        await send_signal_message(
+            sender,
+            "❌ Your phone number is not authorized. Please contact your administrator."
+        )
+        return
+
+    # Check rate limits
+    rate_limits = user.get("signal_rate_limits", {})
+    is_allowed, error_msg = check_rate_limit(sender, rate_limits)
+
+    if not is_allowed:
+        await send_signal_message(sender, f"❌ {error_msg}")
+        return
+
+    # Increment rate limit
+    increment_rate_limit(sender)
+
+    # Check if it's a command
+    command = parse_command(message_text)
+
+    if command:
+        # Handle command
+        response = await handle_command(sender, user, command)
+        await send_signal_message(sender, response)
+    else:
+        # Get preferred model
+        preferred_model = redis_client.get(f"signal:model:{sender}")
+
+        # Call LLM
+        response = await call_llm(user["email"], sender, message_text, preferred_model)
+        await send_signal_message(sender, response)
+
+
+@app.post("/webhook")
+async def signal_webhook(request: Request, background_tasks: BackgroundTasks):
+    """
+    Webhook endpoint for signal-cli-rest-api
+    Receives incoming Signal messages
+    """
+    try:
+        body = await request.json()
+        logger.debug(f"Webhook received: {json.dumps(body)[:200]}")
+
+        # Extract message details
+        envelope = body.get("envelope", {})
+        data_message = envelope.get("dataMessage", {})
+
+        sender = envelope.get("source") or envelope.get("sourceNumber")
+        message_text = data_message.get("message", "").strip()
+
+        if not sender or not message_text:
+            logger.warning("Received webhook without sender or message")
+            return {"status": "ignored", "reason": "no_sender_or_message"}
+
+        # Check if this is our bot (ignore our own messages)
+        if sender == SIGNAL_PHONE_NUMBER:
+            return {"status": "ignored", "reason": "self_message"}
+
+        # Process message in background
+        background_tasks.add_task(process_signal_message, sender, message_text)
+
+        return {"status": "accepted"}
+
+    except Exception as e:
+        logger.error(f"Webhook processing error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    # Check Redis connection
+    try:
+        redis_client.ping()
+        redis_status = "healthy"
+    except:
+        redis_status = "unhealthy"
+
+    # Check Signal CLI connection
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{SIGNAL_CLI_REST_API_URL}/v1/about", timeout=5.0)
+            signal_cli_status = "healthy" if response.status_code == 200 else "unhealthy"
+    except:
+        signal_cli_status = "unhealthy"
+
+    return {
+        "status": "healthy" if redis_status == "healthy" and signal_cli_status == "healthy" else "degraded",
+        "service": "signal-adapter",
+        "redis": redis_status,
+        "signal_cli": signal_cli_status,
+        "bot_number": SIGNAL_PHONE_NUMBER
+    }
+
+
+@app.get("/context/{phone_number}")
+async def get_context(phone_number: str):
+    """Get conversation context for a phone number (admin/debug)"""
+    context = get_conversation_context(phone_number)
+    return {
+        "phone_number": phone_number,
+        "message_count": len(context),
+        "context": context
+    }
+
+
+@app.delete("/context/{phone_number}")
+async def delete_context(phone_number: str):
+    """Clear conversation context for a phone number (admin)"""
+    clear_context(phone_number)
+    return {"status": "cleared", "phone_number": phone_number}
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Start background message polling on startup"""
+    import asyncio
+    asyncio.create_task(poll_signal_messages())
+
+
+async def poll_signal_messages():
+    """Background task to poll for new Signal messages"""
+    logger.info("Starting Signal message polling...")
+
+    while True:
+        try:
+            # Poll for new messages every 10 seconds
+            url = f"{SIGNAL_CLI_REST_API_URL}/v1/receive/{SIGNAL_PHONE_NUMBER}"
+
+            async with httpx.AsyncClient() as client:
+                response = await client.get(url, timeout=15.0)
+
+                if response.status_code == 200:
+                    messages = response.json()
+
+                    # Process each message
+                    for msg_envelope in messages:
+                        try:
+                            envelope = msg_envelope.get("envelope", {})
+                            data_message = envelope.get("dataMessage", {})
+
+                            sender = envelope.get("source") or envelope.get("sourceNumber")
+                            message_text = data_message.get("message", "").strip()
+
+                            if sender and message_text and sender != SIGNAL_PHONE_NUMBER:
+                                logger.info(f"Received message from {sender}")
+                                await process_signal_message(sender, message_text)
+
+                        except Exception as e:
+                            logger.error(f"Error processing message: {e}")
+
+        except Exception as e:
+            logger.error(f"Error polling messages: {e}")
+
+        # Wait before next poll
+        await asyncio.sleep(10)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=7000)

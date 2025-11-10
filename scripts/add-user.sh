@@ -130,16 +130,16 @@ if grep -q "\"$EMAIL\":" "$ADMIN_SERVICE_DIR/organization_config.py"; then
         exit 0
     fi
 
-    # Remove existing entry
-    # This is a simple approach; for production, use proper Python config management
-    echo -e "${YELLOW}⚠${NC} Manual edit required - please update the configuration manually"
+    echo -e "${YELLOW}⚠${NC} User already exists. Please manually edit:"
+    echo "  $ADMIN_SERVICE_DIR/organization_config.py"
     exit 1
 fi
 
-# Add user entry to organization_config.py
-# Insert before the closing brace
-USER_ENTRY="
-    \"$EMAIL\": {
+# Backup the file
+cp "$ADMIN_SERVICE_DIR/organization_config.py" "$ADMIN_SERVICE_DIR/organization_config.py.backup"
+
+# Create user entry
+USER_ENTRY="    \"$EMAIL\": {
         \"role\": \"$ROLE\",
         \"litellm_key\": \"$LITELLM_KEY\",
         \"allowed_models\": $ALLOWED_MODELS,
@@ -154,13 +154,29 @@ USER_ENTRY="
         }
     },"
 
-# Backup the file
-cp "$ADMIN_SERVICE_DIR/organization_config.py" "$ADMIN_SERVICE_DIR/organization_config.py.backup"
+# Use Python to properly insert the entry
+python3 << PYTHON_SCRIPT
+import re
 
-# Insert the new user before the last closing brace
-# This is a simplified approach - for production, use proper Python editing
-sed -i '' "s/^}$/    },\n}/" "$ADMIN_SERVICE_DIR/organization_config.py"
-echo "$USER_ENTRY" | cat - "$ADMIN_SERVICE_DIR/organization_config.py" > temp && mv temp "$ADMIN_SERVICE_DIR/organization_config.py"
+# Read the file
+with open("$ADMIN_SERVICE_DIR/organization_config.py", "r") as f:
+    content = f.read()
+
+# Find the last entry and add comma if needed, then insert new entry before closing brace
+user_entry = """$USER_ENTRY"""
+
+# Insert before the final }
+content = content.rstrip()
+if content.endswith("}"):
+    # Find the last } and insert before it
+    content = content[:-1].rstrip() + "\n" + user_entry + "\n}"
+
+# Write back
+with open("$ADMIN_SERVICE_DIR/organization_config.py", "w") as f:
+    f.write(content)
+
+print("User added successfully")
+PYTHON_SCRIPT
 
 echo ""
 echo -e "${GREEN}✓${NC} User configuration added to organization_config.py"

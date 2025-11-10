@@ -6,6 +6,7 @@ import httpx
 from langfuse import Langfuse
 from datetime import datetime
 import os
+import sys
 
 app = FastAPI(title="Enclave AI Admin Control Service")
 
@@ -19,35 +20,36 @@ langfuse = Langfuse(
     secret_key=LANGFUSE_SECRET_KEY
 )
 
-# Organization configuration
-# TODO: Move to database or config file
-ORGANIZATION_CONFIG = {
-    "admin@organization.com": {
-        "role": "admin",
-        "litellm_key": "sk-org-admin-001",
-        "allowed_models": ["*"],
-        "monthly_budget": 1000.00,
-        "content_filter": False,
-        "privacy_mode": "flexible",
-        "cloud_allowed": True,
-        "images_allowed": True,
-    },
-    "user@organization.com": {
-        "role": "standard",
-        "litellm_key": "sk-org-user-001",
-        "allowed_models": [
-            "ollama/llama3.1:8b",
-            "ollama/llama3.1:70b",
-            "gpt-3.5-turbo",
-            "claude-3-sonnet-20240229"
-        ],
-        "monthly_budget": 100.00,
-        "content_filter": False,
-        "privacy_mode": "balanced",
-        "cloud_allowed": True,
-        "images_allowed": True,
+# Load organization configuration
+try:
+    from organization_config import ORGANIZATION_CONFIG
+except ImportError:
+    print("WARNING: organization_config.py not found. Using default config.", file=sys.stderr)
+    ORGANIZATION_CONFIG = {
+        "admin@example.com": {
+            "role": "admin",
+            "litellm_key": "sk-admin-001",
+            "allowed_models": ["*"],
+            "monthly_budget": 1000.00,
+            "privacy_mode": "flexible",
+            "cloud_allowed": True,
+            "signal_enabled": True,
+            "signal_phone_numbers": ["+12125551234"],
+            "signal_rate_limits": {
+                "messages_per_hour": 50,
+                "messages_per_day": 500
+            }
+        }
     }
-}
+
+
+def get_user_by_phone(phone_number: str):
+    """Find user configuration by Signal phone number"""
+    for email, config in ORGANIZATION_CONFIG.items():
+        phone_numbers = config.get("signal_phone_numbers", [])
+        if phone_number in phone_numbers:
+            return {"email": email, **config}
+    return None
 
 
 @app.post("/v1/chat/completions")
@@ -161,6 +163,20 @@ async def get_user_stats(user_email: str):
         "remaining": user_config["monthly_budget"] - spend_data.get("current_month_spend", 0),
         "requests_count": spend_data.get("total_requests", 0)
     }
+
+
+@app.get("/signal/user/{phone_number}")
+async def get_user_by_phone_number(phone_number: str):
+    """Get user configuration by Signal phone number"""
+    user = get_user_by_phone(phone_number)
+
+    if not user:
+        raise HTTPException(status_code=404, detail="Phone number not authorized")
+
+    # Don't expose the litellm_key in the response
+    response = {k: v for k, v in user.items() if k != "litellm_key"}
+
+    return response
 
 
 if __name__ == "__main__":
