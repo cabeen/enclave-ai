@@ -1,11 +1,12 @@
 #!/bin/bash
 
-# Health check script for Enclave AI services
+# Health check script for Enclave AI - Signal Edition
 
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
 NC='\033[0m'
 
 check_service() {
@@ -35,11 +36,13 @@ check_container() {
     fi
 }
 
-echo "=== Enclave AI Health Check ==="
+echo -e "${BLUE}═══════════════════════════════════════════════${NC}"
+echo -e "${BLUE}  Enclave AI - Health Check${NC}"
+echo -e "${BLUE}═══════════════════════════════════════════════${NC}"
 echo ""
 
 # Check if Docker is running
-if ! systemctl is-active --quiet docker; then
+if ! docker info > /dev/null 2>&1; then
     echo -e "${RED}✗${NC} Docker service: Not running"
     exit 1
 else
@@ -47,24 +50,30 @@ else
 fi
 
 echo ""
-echo "=== Container Status ==="
+echo -e "${BLUE}Core Services:${NC}"
 
 # Check containers
-check_container "librechat"
-check_container "litellm"
-check_container "admin-service" || check_container "enclave-admin-service"
-check_container "langfuse-server"
-check_container "mongodb"
 check_container "postgres"
+check_container "redis"
+check_container "litellm"
+check_container "admin-service"
+check_container "langfuse"
 
 echo ""
-echo "=== Service Health Checks ==="
+echo -e "${BLUE}Signal Services:${NC}"
+
+check_container "signal-cli-rest-api"
+check_container "signal-adapter"
+
+echo ""
+echo -e "${BLUE}Service Health Checks:${NC}"
 
 # Check services
-check_service "LibreChat" 3000
-check_service "LiteLLM" 4000 "/health/liveliness"
+check_service "LiteLLM" 4000 "/health"
 check_service "Admin Service" 8000 "/health"
-check_service "Langfuse" 3001
+check_service "Langfuse" 3001 "/api/public/health"
+check_service "Signal CLI" 8080 "/v1/about"
+check_service "Signal Adapter" 7000 "/health"
 
 echo ""
 echo "=== System Resources ==="

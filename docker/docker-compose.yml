@@ -1,93 +1,8 @@
 version: '3.8'
 
 services:
-  # LibreChat - Chat UI
-  librechat:
-    image: ghcr.io/danny-avila/librechat:latest
-    container_name: librechat
-    ports:
-      - "3000:3080"
-    depends_on:
-      - mongodb
-      - admin-service
-    environment:
-      - MONGO_URI=${MONGO_URI}
-      - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
-      - JWT_SECRET=${JWT_SECRET}
-      - JWT_REFRESH_SECRET=${JWT_SECRET}
-      - CUSTOM_API_KEY=${INTERNAL_API_KEY}
-    volumes:
-      - ./librechat.yaml:/app/librechat.yaml:ro
-      - ./logo.png:/app/client/public/assets/logo.png:ro
-      - librechat-data:/app/client/public
-    restart: unless-stopped
-    networks:
-      - enclave-network
+  # ===== Database Services =====
 
-  # MongoDB for LibreChat
-  mongodb:
-    image: mongo:6
-    container_name: mongodb
-    volumes:
-      - /mnt/data/mongodb:/data/db
-    restart: unless-stopped
-    networks:
-      - enclave-network
-
-  # Admin Control Service
-  admin-service:
-    build: ./services/admin-control
-    container_name: admin-service
-    ports:
-      - "8000:8000"
-    depends_on:
-      - litellm
-      - langfuse-server
-    environment:
-      - LITELLM_URL=http://litellm:4000
-      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
-      - LANGFUSE_HOST=http://langfuse-server:3000
-      - PARENT_ALERT_WEBHOOK=${PARENT_ALERT_WEBHOOK}
-      - ADMIN_ALERT_WEBHOOK=${ADMIN_ALERT_WEBHOOK}
-      - MONGO_URI=${MONGO_URI}
-    restart: unless-stopped
-    networks:
-      - enclave-network
-
-  # LiteLLM Proxy
-  litellm:
-    image: ghcr.io/berriai/litellm:v1.79.1-stable
-    container_name: litellm
-    ports:
-      - "4000:4000"
-    depends_on:
-      redis:
-        condition: service_started
-    environment:
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
-      - AWS_REGION_NAME=${AWS_REGION}
-      - AZURE_API_KEY=${AZURE_API_KEY}
-      - AZURE_API_BASE=${AZURE_API_BASE}
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
-      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
-      - OLLAMA_HOST=${OLLAMA_HOST}
-      - STORE_MODEL_IN_DB=False
-    volumes:
-      - ./litellm-config.yaml:/app/config.yaml:ro
-    command: --config /app/config.yaml --port 4000 --detailed_debug
-    restart: unless-stopped
-    networks:
-      - enclave-network
-
-  # PostgreSQL for LiteLLM + metadata
   postgres:
     image: postgres:15
     container_name: postgres
@@ -108,24 +23,28 @@ services:
     networks:
       - enclave-network
 
-  # Redis for caching
   redis:
     image: redis:7-alpine
     container_name: redis
     ports:
       - "6379:6379"
+    command: redis-server ${REDIS_PASSWORD:+--requirepass "$REDIS_PASSWORD"}
+    volumes:
+      - redis-data:/data
     restart: unless-stopped
     networks:
       - enclave-network
 
-  # Langfuse - Observability
+  # ===== Observability =====
+
   langfuse-server:
     image: langfuse/langfuse:2
-    container_name: langfuse-server
+    container_name: langfuse
     ports:
       - "3001:3000"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/langfuse
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
@@ -136,8 +55,107 @@ services:
     networks:
       - enclave-network
 
+  # ===== Core Services =====
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.79.1-stable
+    container_name: litellm
+    ports:
+      - "4000:4000"
+    depends_on:
+      - redis
+      - postgres
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_REGION_NAME=${AWS_REGION:-us-east-1}
+      - AZURE_API_KEY=${AZURE_API_KEY:-}
+      - AZURE_API_BASE=${AZURE_API_BASE:-}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - LANGFUSE_HOST=http://langfuse-server:3000
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
+      - STORE_MODEL_IN_DB=False
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./litellm-config.yaml:/app/config.yaml:ro
+    command: --config /app/config.yaml --port 4000 --detailed_debug
+    restart: unless-stopped
+    networks:
+      - enclave-network
+    # Allow access to host's Ollama server
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  admin-service:
+    build: ./services/admin-control
+    container_name: admin-service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - litellm
+      - langfuse-server
+    environment:
+      - LITELLM_URL=http://litellm:4000
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
+      - LANGFUSE_HOST=http://langfuse-server:3000
+      - PARENT_ALERT_WEBHOOK=${PARENT_ALERT_WEBHOOK:-}
+      - ADMIN_ALERT_WEBHOOK=${ADMIN_ALERT_WEBHOOK:-}
+    volumes:
+      - ./services/admin-control:/app
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  # ===== Signal Services =====
+
+  signal-cli-rest-api:
+    image: bbernhard/signal-cli-rest-api:latest
+    container_name: signal-cli-rest-api
+    ports:
+      - "8080:8080"
+    environment:
+      - MODE=${SIGNAL_MODE:-json-rpc}
+    volumes:
+      - signal-data:/home/.local/share/signal-cli
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
+  signal-adapter:
+    build: ./services/signal-adapter
+    container_name: signal-adapter
+    ports:
+      - "7000:7000"
+    depends_on:
+      - signal-cli-rest-api
+      - admin-service
+      - redis
+    environment:
+      - SIGNAL_CLI_REST_API_URL=http://signal-cli-rest-api:8080
+      - SIGNAL_PHONE_NUMBER=${SIGNAL_PHONE_NUMBER}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - ADMIN_SERVICE_URL=http://admin-service:8000
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./services/signal-adapter:/app
+    restart: unless-stopped
+    networks:
+      - enclave-network
+
 volumes:
-  librechat-data:
+  redis-data:
+  signal-data:
 
 networks:
   enclave-network:
