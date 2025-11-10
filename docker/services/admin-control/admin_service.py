@@ -15,17 +15,29 @@ LITELLM_URL = os.getenv("LITELLM_URL", "http://localhost:4000")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
 
-# Initialize Langfuse (optional - will gracefully fail if not available)
-try:
-    langfuse = Langfuse(
-        public_key=LANGFUSE_PUBLIC_KEY,
-        secret_key=LANGFUSE_SECRET_KEY
-    )
-    LANGFUSE_ENABLED = True
-except Exception as e:
-    print(f"WARNING: Langfuse initialization failed: {e}. Continuing without observability.", file=sys.stderr)
-    langfuse = None
-    LANGFUSE_ENABLED = False
+# Initialize Langfuse (optional - disable if keys not provided or initialization fails)
+langfuse = None
+LANGFUSE_ENABLED = False
+
+if LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY:
+    try:
+        langfuse = Langfuse(
+            public_key=LANGFUSE_PUBLIC_KEY,
+            secret_key=LANGFUSE_SECRET_KEY,
+            enabled=True,
+            flush_at=1,  # Flush immediately to catch errors early
+            flush_interval=1
+        )
+        # Test connection
+        langfuse.auth_check()
+        LANGFUSE_ENABLED = True
+        print("Langfuse observability enabled", file=sys.stderr)
+    except Exception as e:
+        print(f"WARNING: Langfuse disabled due to error: {e}", file=sys.stderr)
+        langfuse = None
+        LANGFUSE_ENABLED = False
+else:
+    print("Langfuse disabled (no keys provided)", file=sys.stderr)
 
 # Load organization configuration
 try:
