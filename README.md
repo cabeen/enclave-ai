@@ -17,10 +17,9 @@ A self-hosted AI system that lets you interact with language models (like Llama,
 **Key Features:**
 - 📱 Chat via Signal - no new apps to learn
 - 🔒 90% of requests stay on your hardware (100% private)
-- 🎛️ You choose which models to use (local free models or cloud APIs)
+- 🎛️ You choose which models to use (local private models or cloud APIs)
 - 📊 Complete visibility into usage and costs
 - 👥 Multi-user support with per-user permissions
-- 💰 Cost-effective (free local models for most tasks)
 
 ---
 
@@ -70,8 +69,8 @@ Response via Signal: "The capital of France is Paris."
 ```
 
 **Privacy levels:**
-- 🏠 **Local models (90% of requests):** Data never leaves your network - FREE
-- ☁️ **Your cloud (5%):** AWS Bedrock or Azure OpenAI in YOUR account - $$
+- 🏠 **Local models (at your request):** Keep data entirely within your network
+- ☁️ **Your cloud (5%):** AWS Bedrock models siloed in YOUR account - $$
 - 🌐 **Direct APIs (5%):** OpenAI/Anthropic for latest features - $$$
 
 ---
@@ -96,12 +95,12 @@ Response via Signal: "The capital of France is Paris."
 
 ```
 You: What's a good recipe for chocolate chip cookies?
-Bot: [Response using local Llama model - free, private]
+Bot: [Response using self-hosted Llama model - local, private]
 
 You: /models
 Bot: Available models:
-     • llama3.1:70b (local, free) ✓ current
-     • llama3.1:8b (local, free, faster)
+     • llama3.1:70b (local, no-cost) ✓ current
+     • llama3.1:8b (local, no-cost, faster)
      • claude-3-sonnet (cloud, $$)
 
 You: /usage

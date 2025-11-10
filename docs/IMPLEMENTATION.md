@@ -519,7 +519,7 @@ SIGNAL_BRIDGE_PORT=7000
 
     # ===== Model Access =====
     "allowed_models": [
-        # Local models (free)
+        # Local models (self-hosted)
         "ollama/llama3.1:70b",
         "ollama/llama3.1:8b",
         "ollama/mistral:7b",

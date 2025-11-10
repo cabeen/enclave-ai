@@ -9,16 +9,16 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 ## Architecture Diagram
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        USER DEVICE (Mobile)                         │
-│                                                                     │
+┌────────────────────────────────────────────────────────────────────┐
+│                        USER DEVICE (Mobile)                        │
+│                                                                    │
 │  ┌───────────────────────────────────────────────────────────────┐ │
 │  │  Signal Messenger App                                         │ │
 │  │  - End-to-end encrypted messaging                             │ │
 │  │  - Send messages to bot number                                │ │
 │  │  - Receive AI responses                                       │ │
 │  └───────────────────────────────────────────────────────────────┘ │
-└──────────────────────────────┬──────────────────────────────────────┘
+└──────────────────────────────┬─────────────────────────────────────┘
                                │
                                │ HTTPS (Signal Protocol)
                                │ End-to-End Encrypted
@@ -30,10 +30,10 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
                                │
                                │ Webhook / Long-Polling
                                │
-┌──────────────────────────────▼──────────────────────────────────────┐
-│                    LAYER 1: Signal Bridge Service                   │
-│                    (Docker containers on your server)               │
-│                                                                     │
+┌──────────────────────────────▼────────────────────────────────────┐
+│                    LAYER 1: Signal Bridge Service                 │
+│                    (Docker containers on your server)             │
+│                                                                   │
 │  ┌─────────────────────────────────────────────────────────────┐  │
 │  │  signal-cli-rest-api Container                              │  │
 │  │  - Receives messages via webhook from Signal                │  │
@@ -41,72 +41,72 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 │  │  - Maintains Signal protocol session                        │  │
 │  │  - Port: 8080 (internal)                                    │  │
 │  └────────────────────┬────────────────────────────────────────┘  │
-│                       │                                            │
-│                       │ HTTP                                       │
-│                       │                                            │
+│                       │                                           │
+│                       │ HTTP                                      │
+│                       │                                           │
 │  ┌────────────────────▼────────────────────────────────────────┐  │
 │  │  Signal Adapter Service (FastAPI)                           │  │
 │  │  - Phone number authentication (whitelist/key validation)   │  │
 │  │  - Command parsing (/help, /models, /clear, /usage, etc.)   │  │
 │  │  - Session & context management (Redis)                     │  │
-│  │  - Rate limiting & quota enforcement                         │  │
-│  │  - Message queuing & async handling                          │  │
-│  │  - Port: 7000 (internal)                                     │  │
+│  │  - Rate limiting & quota enforcement                        │  │
+│  │  - Message queuing & async handling                         │  │
+│  │  - Port: 7000 (internal)                                    │  │
 │  └────────────────────┬────────────────────────────────────────┘  │
-└───────────────────────┼─────────────────────────────────────────────┘
+└───────────────────────┼───────────────────────────────────────────┘
                         │
                         │ HTTP POST /v1/chat/completions
                         │ Header: X-User-Email
                         │
-┌───────────────────────▼─────────────────────────────────────────────┐
-│                 LAYER 2: Admin Control Service                      │
-│                 (FastAPI microservice)                              │
-│                                                                     │
+┌───────────────────────▼────────────────────────────────────────────┐
+│                 LAYER 2: Admin Control Service                     │
+│                 (FastAPI microservice)                             │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  User Authorization                                          │  │
 │  │  - Lookup user from ORGANIZATION_CONFIG                      │  │
 │  │  - Verify phone number → user mapping                        │  │
 │  │  - Check role (admin/standard/restricted)                    │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  Privacy Enforcement                                         │  │
 │  │  - Apply privacy mode (strict/balanced/flexible)             │  │
 │  │  - Sensitivity detection (PII, secrets, etc.)                │  │
 │  │  - Route to local vs. cloud based on content                 │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  Model Whitelist & Routing                                   │  │
 │  │  - Validate requested model against user's allowed_models    │  │
 │  │  - Select appropriate model based on task/privacy            │  │
 │  │  - Forward to LiteLLM with user's API key                    │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  Langfuse Integration                                        │  │
 │  │  - Create trace for each request                             │  │
 │  │  - Log metadata (user, model, privacy_mode, source=signal)   │  │
 │  │  - Track tokens, cost, latency                               │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
-│  Port: 8000 (internal)                                              │
-└───────────────────────┬─────────────────────────────────────────────┘
+│                                                                    │
+│  Port: 8000 (internal)                                             │
+└───────────────────────┬────────────────────────────────────────────┘
                         │
                         │ HTTP POST /chat/completions
                         │ Header: Authorization (user's LiteLLM key)
                         │
-┌───────────────────────▼─────────────────────────────────────────────┐
-│                   LAYER 3: LiteLLM Proxy                            │
-│                   (Unified LLM gateway)                             │
-│                                                                     │
+┌───────────────────────▼────────────────────────────────────────────┐
+│                   LAYER 3: LiteLLM Proxy                           │
+│                   (Unified LLM gateway)                            │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  Multi-Provider Routing                                      │  │
 │  │  - Normalizes requests to OpenAI-compatible format           │  │
 │  │  - Routes to appropriate provider (Ollama, Bedrock, etc.)    │  │
 │  │  - Handles retries and failover                              │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  Cost Tracking & Budget Enforcement                          │  │
 │  │  - Per-user API keys track usage                             │  │
@@ -114,54 +114,54 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 │  │  - Monthly budget limits (returns 429 if exceeded)           │  │
 │  │  - Cost calculation per request                              │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
+│                                                                    │
 │  ┌──────────────────────────────────────────────────────────────┐  │
 │  │  Caching & Performance                                       │  │
 │  │  - Redis-backed response caching                             │  │
 │  │  - Reduces redundant API calls                               │  │
 │  │  - Improves response latency                                 │  │
 │  └──────────────────────────────────────────────────────────────┘  │
-│                                                                     │
-│  Port: 4000 (internal)                                              │
-└────────┬────────────────────────────┬───────────────────────────────┘
+│                                                                    │
+│  Port: 4000 (internal)                                             │
+└────────┬────────────────────────────┬──────────────────────────────┘
          │                            │
          │                            │
          ▼                            ▼
-┌─────────────────────┐   ┌────────────────────────────────────────┐
-│  LAYER 4A:          │   │  LAYER 4B:                             │
-│  Local Models       │   │  Cloud Models                          │
-│  (First-Party)      │   │  (Second/Third-Party)                  │
-│                     │   │                                        │
+┌─────────────────────┐   ┌───────────────────────────────────────┐
+│  LAYER 4A:          │   │  LAYER 4B:                            │
+│  Local Models       │   │  Cloud Models                         │
+│  (First-Party)      │   │  (Second/Third-Party)                 │
+│                     │   │                                       │
 │  ┌───────────────┐  │   │  ┌──────────────────────────────────┐ │
 │  │ Ollama Server │  │   │  │ AWS Bedrock (Second-Party)       │ │
 │  │ Port: 11434   │  │   │  │ - Claude 3.5 Sonnet              │ │
 │  │               │  │   │  │ - Llama 3.1 (Bedrock edition)    │ │
 │  │ Models:       │  │   │  │ - Data in YOUR AWS VPC           │ │
 │  │ • llama3.1:70b│  │   │  └──────────────────────────────────┘ │
-│  │ • llama3.1:8b │  │   │                                        │
+│  │ • llama3.1:8b │  │   │                                       │
 │  │ • mistral:7b  │  │   │  ┌──────────────────────────────────┐ │
 │  │ • phi3:mini   │  │   │  │ Azure OpenAI (Second-Party)      │ │
 │  │ • llava:13b   │  │   │  │ - GPT-4, GPT-4 Turbo             │ │
 │  └───────────────┘  │   │  │ - Data in YOUR Azure tenant      │ │
 │                     │   │  └──────────────────────────────────┘ │
-│  Privacy: ⭐⭐⭐     │   │                                        │
-│  Cost: FREE         │   │  ┌──────────────────────────────────┐ │
+│  Privacy: ⭐⭐⭐    │   │                                       │
+│  Cost: $            │   │  ┌──────────────────────────────────┐ │
 │  Speed: Fast        │   │  │ Direct APIs (Third-Party)        │ │
 │  90% of requests    │   │  │ - OpenAI API                     │ │
 └─────────────────────┘   │  │ - Anthropic API (Claude)         │ │
                           │  │ - Google AI (Gemini)             │ │
                           │  │ - Data with provider             │ │
                           │  └──────────────────────────────────┘ │
-                          │                                        │
-                          │  Privacy: ⭐⭐ or ⭐                   │
-                          │  Cost: $$-$$$                          │
-                          │  Speed: Variable                       │
-                          │  10% of requests                       │
-                          └────────────────────────────────────────┘
+                          │                                       │
+                          │  Privacy: ⭐⭐ or ⭐                  │
+                          │  Cost: $$-$$$                         │
+                          │  Speed: Variable                      │
+                          │  10% of requests                      │
+                          └───────────────────────────────────────┘
 
-┌─────────────────────────────────────────────────────────────────────┐
-│                   SUPPORTING SERVICES                               │
-│                                                                     │
+┌───────────────────────────────────────────────────────────────────┐
+│                   SUPPORTING SERVICES                             │
+│                                                                   │
 │  ┌──────────────┐  ┌──────────────┐  ┌────────────────────────┐   │
 │  │ PostgreSQL   │  │ Redis        │  │ Langfuse Server        │   │
 │  │              │  │              │  │                        │   │
@@ -170,7 +170,7 @@ Enclave AI is a Signal-based AI assistant system with a privacy-first, modular a
 │  │   logs       │  │ - Caching    │  │ - Cost tracking        │   │
 │  │ Port: 5432   │  │ Port: 6379   │  │ Port: 3001             │   │
 │  └──────────────┘  └──────────────┘  └────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────┘
+└───────────────────────────────────────────────────────────────────┘
 ```
 
 ---

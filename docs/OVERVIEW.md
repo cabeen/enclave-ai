@@ -12,7 +12,7 @@ A Signal bot that gives you access to AI language models while maintaining compl
 
 - 📱 **Chat via Signal** - Use the messaging app you already trust
 - 🔒 **Privacy-first** - 90% of requests stay on your hardware, zero data mining
-- 🎛️ **Full control** - Choose between local models (free, 100% private) or cloud APIs (powerful, still controlled by you)
+- 🎛️ **Full control** - Choose between self-hosted models (local, 100% private) or cloud APIs (powerful, still controlled by you)
 - 📊 **Complete visibility** - Track all usage, costs, and what data goes where
 - 👥 **Multi-user** - Share with family, team, or organization with role-based controls
 - 💰 **Cost-effective** - Free local models for most tasks, cloud only when needed
@@ -59,7 +59,6 @@ Response sent back via Signal
 **🏠 First-Party (On Your Hardware) - 90% of requests**
 - Models run on your Mac, server, or workstation
 - ZERO data leaves your network
-- Completely free (just electricity)
 - Perfect for: PII, IP, confidential information
 
 **☁️ Second-Party (In Your Cloud Account) - 5% of requests**
@@ -228,8 +227,8 @@ Bot: [Uses context] Paris has approximately 2.1 million residents...
 ```
 You: /models
 Bot: Available models:
-     • llama3.1:70b (local, free)
-     • llama3.1:8b (local, free, fast)
+     • llama3.1:70b (local, self-hosted)
+     • llama3.1:8b (local, self-hosted, fast)
      • claude-3-sonnet (cloud, $$)
      • gpt-4 (cloud, $$$)
 
