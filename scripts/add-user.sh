@@ -42,9 +42,13 @@ if [[ ! $EMAIL =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$ ]]; then
     exit 1
 fi
 
+# Strip whitespace and invisible characters from phone
+PHONE=$(echo "$PHONE" | tr -d '[:space:]' | tr -cd '+0-9')
+
 # Validate phone
 if [[ ! $PHONE =~ ^\+[0-9]{10,15}$ ]]; then
     echo -e "${RED}✗${NC} Invalid phone number format (must include + and country code)"
+    echo -e "${YELLOW}ℹ${NC} You entered: '$PHONE' (length: ${#PHONE})"
     exit 1
 fi
 

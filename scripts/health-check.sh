@@ -73,7 +73,7 @@ check_service "LiteLLM" 4000 "/health"
 check_service "Admin Service" 8000 "/health"
 check_service "Langfuse" 3001 "/api/public/health"
 check_service "Signal CLI" 8080 "/v1/about"
-check_service "Signal Adapter" 7000 "/health"
+check_service "Signal Adapter" 7100 "/health"
 
 echo ""
 echo "=== System Resources ==="

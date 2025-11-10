@@ -28,11 +28,15 @@ else
     PHONE_NUMBER=$1
 fi
 
+# Strip whitespace and invisible characters
+PHONE_NUMBER=$(echo "$PHONE_NUMBER" | tr -d '[:space:]' | tr -cd '+0-9')
+
 # Validate phone number format
 if [[ ! $PHONE_NUMBER =~ ^\+[0-9]{10,15}$ ]]; then
     echo -e "${RED}✗${NC} Invalid phone number format"
     echo -e "${YELLOW}ℹ${NC} Phone number must start with + and include country code"
     echo -e "${YELLOW}ℹ${NC} Example: +12125551234"
+    echo -e "${YELLOW}ℹ${NC} You entered: '$PHONE_NUMBER' (length: ${#PHONE_NUMBER})"
     exit 1
 fi
 

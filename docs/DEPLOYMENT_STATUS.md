@@ -112,8 +112,10 @@ This creates `.env` with:
 
 ```bash
 cd docker
-docker-compose up -d
+docker-compose --env-file ../.env up -d
 ```
+
+**Important**: Use `--env-file ../.env` to ensure the environment configuration from the root directory is loaded.
 
 Starts 7 containers:
 - postgres
@@ -189,13 +191,15 @@ docker-compose logs -f signal-adapter
 
 | Service | Port | URL | Access |
 |---------|------|-----|--------|
-| Signal Adapter | 7000 | http://localhost:7000 | Internal |
+| Signal Adapter | 7100 | http://localhost:7100 | Internal |
 | Admin Service | 8000 | http://localhost:8000 | Internal |
 | Langfuse | 3001 | http://localhost:3001 | **Public** |
 | LiteLLM | 4000 | http://localhost:4000 | Internal |
 | Signal CLI | 8080 | http://localhost:8080 | Internal |
 | PostgreSQL | 5432 | localhost:5432 | Internal |
 | Redis | 6379 | localhost:6379 | Internal |
+
+**Note**: Signal Adapter uses port 7100 (not 7000) to avoid conflicts with macOS Control Center on port 7000.
 
 **Access Langfuse Dashboard:** http://localhost:3001
 

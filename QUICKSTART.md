@@ -34,9 +34,9 @@ cd enclave-ai
 ### Step 3: Start Services
 
 ```bash
-# Start all services
+# Start all services (use --env-file to ensure .env is loaded)
 cd docker
-docker-compose up -d
+docker-compose --env-file ../.env up -d
 
 # Check status
 docker-compose ps
@@ -44,6 +44,8 @@ docker-compose ps
 # View logs
 docker-compose logs -f
 ```
+
+**Note**: Using `--env-file ../.env` ensures the configuration from the root directory is loaded properly.
 
 ### Step 4: Install Ollama (Local Models)
 
@@ -178,15 +180,20 @@ docker-compose ps  # For local, services on localhost
 - **LiteLLM API**: `http://<IP>:4000` - Model proxy (internal)
 - **Admin Service**: `http://<IP>:8000` - Control service (internal)
 - **Signal CLI**: `http://<IP>:8080` - Signal interface (internal)
+- **Signal Adapter**: `http://<IP>:7100` - Message processor (internal)
 
 ## Common Commands
 
 ### Local Deployment
 
+All commands assume you're in the `docker/` directory.
+
 ```bash
+cd docker
+
 # Check service health
 docker-compose ps
-./scripts/health-check.sh
+../scripts/health-check.sh
 
 # View logs
 docker-compose logs -f
@@ -199,7 +206,11 @@ docker-compose restart admin-service
 # Stop everything
 docker-compose down
 
-# Add more users
+# Start with explicit env file
+docker-compose --env-file ../.env up -d
+
+# Add more users (from repo root)
+cd ..
 ./scripts/add-user.sh alice@example.com +15551234567 standard
 ```
 
@@ -280,6 +291,25 @@ docker-compose restart admin-service
 ```
 
 ## Troubleshooting
+
+### Mac-Specific Issues
+
+**Port 7000 already in use (macOS Control Center)**
+- Signal Adapter uses port 7100 instead of 7000
+- macOS Control Center uses port 7000 by default
+- If you see "address already in use" errors, ensure you're using the latest docker-compose.yml
+
+**Environment variables not loading**
+```bash
+# Always use --env-file when starting services
+cd docker
+docker-compose --env-file ../.env up -d
+```
+
+**Data directory not shared (/mnt/data)**
+- Fixed in latest docker-compose.yml
+- Uses Docker volumes instead of host paths
+- Compatible with Mac, Linux, and Windows
 
 ### Signal bot not receiving messages
 

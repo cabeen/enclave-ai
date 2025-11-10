@@ -98,7 +98,7 @@ test_service "LiteLLM" "http://localhost:4000/health"
 test_service "Admin Service" "http://localhost:8000/health"
 test_service "Langfuse" "http://localhost:3001/api/public/health"
 test_service "Signal CLI" "http://localhost:8080/v1/about"
-test_service "Signal Adapter" "http://localhost:7000/health"
+test_service "Signal Adapter" "http://localhost:7100/health"
 
 echo ""
 echo "=== Signal Configuration ==="

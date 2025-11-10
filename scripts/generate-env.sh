@@ -49,13 +49,19 @@ echo -e "${BLUE}ℹ${NC} Signal bot configuration"
 echo ""
 read -p "Enter Signal bot phone number (with +country code, e.g., +12125551234): " SIGNAL_PHONE_NUMBER
 
+# Strip whitespace and invisible characters
+SIGNAL_PHONE_NUMBER=$(echo "$SIGNAL_PHONE_NUMBER" | tr -d '[:space:]' | tr -cd '+0-9')
+
 # Validate phone number format
-if [[ ! $SIGNAL_PHONE_NUMBER =~ ^\\+[0-9]{10,15}$ ]]; then
+if [[ ! $SIGNAL_PHONE_NUMBER =~ ^\+[0-9]{10,15}$ ]]; then
     echo -e "${RED}✗${NC} Invalid phone number format"
     echo -e "${YELLOW}ℹ${NC} Phone number must start with + and include country code"
     echo -e "${YELLOW}ℹ${NC} Example: +12125551234"
+    echo -e "${YELLOW}ℹ${NC} You entered: '$SIGNAL_PHONE_NUMBER' (length: ${#SIGNAL_PHONE_NUMBER})"
     exit 1
 fi
+
+echo -e "${GREEN}✓${NC} Phone number validated: $SIGNAL_PHONE_NUMBER"
 
 echo ""
 echo -e "${BLUE}ℹ${NC} Creating .env file..."
