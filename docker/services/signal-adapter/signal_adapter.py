@@ -192,6 +192,25 @@ async def resolve_uuid_to_phone(uuid: str) -> Optional[str]:
             return None
 
 
+async def add_signal_contact(uuid: str, name: str):
+    """Add or update a contact in Signal CLI"""
+    url = f"{SIGNAL_CLI_REST_API_URL}/v1/contacts/{SIGNAL_PHONE_NUMBER}"
+
+    payload = {
+        "recipient": uuid,
+        "name": name
+    }
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.put(url, json=payload, timeout=10.0)
+            response.raise_for_status()
+            logger.info(f"Added/updated contact: {name} ({uuid})")
+        except Exception as e:
+            logger.warning(f"Failed to add contact {name}: {e}")
+            # Don't raise - this is not critical
+
+
 async def send_signal_message(phone_or_uuid: str, message: str, quote_timestamp: int = None, quote_author: str = None, quote_text: str = None):
     """Send a Signal message via signal-cli-rest-api with optional threading support"""
     url = f"{SIGNAL_CLI_REST_API_URL}/v2/send"
@@ -448,6 +467,10 @@ async def process_signal_message(sender: str, message_text: str, timestamp: int 
             user_email = user_data["email"]
             save_uuid_user_mapping(original_sender, user_email)
             await mark_password_used(user_email)
+
+            # Add user as a contact in Signal (so they don't show as "Unknown")
+            contact_name = user_email.split("@")[0].title()  # Use first part of email as name
+            await add_signal_contact(original_sender, contact_name)
 
             await send_signal_message(
                 original_sender,

@@ -94,30 +94,43 @@ INFO:signal_adapter:Resolved UUID e354b16a-f19b-4702-9caf-05b97fee38e3 to regist
 
 ## 🔶 Outstanding Issues
 
-### Issue 1: LiteLLM Database Connection
-**Severity:** 🔴 Blocking
-**Error:**
+### Issue 1: LiteLLM API Key Management
+**Severity:** 🟡 Temporarily Bypassed (Technical Debt)
+**Root Cause:**
+After recreating postgres volume to fix database connection, LiteLLM now requires API keys to be stored in the database. However, we cannot create keys without a valid existing key (chicken-and-egg problem).
+
+**Temporary Solution Implemented:**
+Admin-service now calls Ollama directly for `ollama/*` models, bypassing LiteLLM entirely.
+
+**Code Changes:**
+```python
+# admin_service.py lines 20-27
+USE_OLLAMA_DIRECT = True  # Temporary workaround
+
+# Lines 127-167: Direct Ollama integration
+if USE_OLLAMA_DIRECT and model.startswith("ollama/"):
+    ollama_model = model.replace("ollama/", "")
+    response = await client.post(
+        f"{OLLAMA_HOST}/v1/chat/completions",
+        json={"model": ollama_model, "messages": messages}
+    )
 ```
-Error: P1000: Authentication failed against database server at `postgres`,
-the provided database credentials for `enclave` are not valid.
-```
 
-**Symptoms:**
-- LiteLLM container crash-looping
-- Admin service gets 500 error when forwarding to LiteLLM
-- User messages reach LLM stage but fail with "Sorry, there was an error"
+**Impact:**
+- ✅ Ollama models work perfectly (tested with llama3.1:8b)
+- ❌ Cloud models (OpenAI, Anthropic, etc.) won't work until LiteLLM is restored
+- ❌ No budget tracking or rate limiting (except what's in organization_config)
+- ❌ No LiteLLM-level caching or routing features
 
-**Attempted Fixes:**
-- Restarted postgres and litellm containers
-- Verified credentials in .env: `POSTGRES_USER=enclave`, `POSTGRES_DB=enclave`
-- Credentials appear correct but LiteLLM can't authenticate
-
-**Next Steps:**
-1. Check postgres logs: `docker-compose logs postgres`
-2. Verify database exists: `docker exec postgres psql -U enclave -l`
-3. Check LiteLLM DATABASE_URL format in docker-compose.yml
-4. Consider recreating postgres volume: `docker-compose down -v && docker-compose up -d`
-5. **Alternative:** Bypass LiteLLM temporarily and call Ollama directly from admin-service
+**Proper Fix Needed:**
+1. Create initial LiteLLM master key via direct database insert:
+   ```sql
+   INSERT INTO "LiteLLM_VerificationToken" (token, spend, max_budget, user_id)
+   VALUES ('sk-...', 0, 10000, 'admin@example.com');
+   ```
+2. Use that key to generate user keys via `/key/generate` API
+3. Set `USE_OLLAMA_DIRECT = False` in admin-service
+4. Test full LiteLLM integration
 
 ### Issue 2: Langfuse Observability
 **Severity:** 🟡 Non-blocking (gracefully degraded)
