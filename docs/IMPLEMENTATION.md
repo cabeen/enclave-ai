@@ -411,6 +411,70 @@ SIGNAL_BRIDGE_PORT=7100
 }
 ```
 
+### LiteLLM API Key Setup
+
+**Important:** API keys specified in `organization_config.py` must also be created in LiteLLM's database.
+
+**Location:** `docker/scripts/setup-litellm-keys.sh`
+
+**How It Works:**
+
+1. When you run `docker-compose up`, the `litellm-init` service automatically runs
+2. It waits for LiteLLM to be ready (~30-60 seconds)
+3. Creates all API keys defined in the setup script
+4. Keys are stored in PostgreSQL and persist across restarts
+
+**Adding New Users:**
+
+**Method 1: Update setup script (recommended for fresh deployments)**
+
+Edit `docker/scripts/setup-litellm-keys.sh`:
+
+```bash
+# Add your key to the create_key calls
+create_key "sk-user-newuser" "newuser@example.com" 100.00 '["ollama/llama3.1:8b", "gpt-4"]'
+```
+
+Then restart the init service:
+```bash
+docker-compose restart litellm-init
+```
+
+**Method 2: Create via API (for existing deployments)**
+
+```bash
+curl -X POST 'http://localhost:4000/key/generate' \
+  -H "Authorization: Bearer ${LITELLM_MASTER_KEY}" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "key": "sk-user-newuser",
+    "user_id": "newuser@example.com",
+    "max_budget": 100.00,
+    "budget_duration": "30d",
+    "models": ["ollama/llama3.1:8b", "gpt-4"]
+  }'
+```
+
+**Verify key creation:**
+
+```bash
+# Check init service completed
+docker-compose logs litellm-init
+
+# Should see:
+# ✅ LiteLLM API keys setup complete!
+
+# Or check a specific key
+curl -X GET 'http://localhost:4000/key/info?key=sk-user-newuser' \
+  -H "Authorization: Bearer ${LITELLM_MASTER_KEY}"
+```
+
+**Key Format:**
+- Must start with `sk-`
+- Use pattern: `sk-{role}-{identifier}` (e.g., `sk-admin-001`, `sk-user-alice`)
+- Must be unique across all users
+- Same key must appear in both `organization_config.py` and LiteLLM database
+
 ### LiteLLM Configuration
 
 **Location:** `docker/litellm-config.yaml`

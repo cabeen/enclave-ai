@@ -309,6 +309,98 @@ async def get_user_by_phone_number(phone_number: str):
     return response
 
 
+@app.get("/models")
+async def list_available_models():
+    """Get list of all available models from LiteLLM"""
+    try:
+        async with httpx.AsyncClient() as client:
+            # Query LiteLLM for model info
+            response = await client.get(
+                f"{LITELLM_URL}/model/info",
+                headers={"Authorization": f"Bearer {LITELLM_MASTER_KEY}"},
+                timeout=10.0
+            )
+
+            if response.status_code == 200:
+                model_info = response.json()
+                # Extract model names from the response
+                models = []
+                if "data" in model_info and isinstance(model_info["data"], list):
+                    # Response format: {"data": [{"model_name": "...", ...}, ...]}
+                    models = [m.get("model_name") for m in model_info["data"] if m.get("model_name")]
+
+                if models:
+                    print(f"Successfully loaded {len(models)} models from LiteLLM", file=sys.stderr)
+                    return {"models": models}
+                else:
+                    print("WARNING: No models found in LiteLLM response, using fallback", file=sys.stderr)
+                    # Fallback: return hardcoded list from common models
+                    return {
+                        "models": [
+                            "ollama/llama3.1:8b",
+                            "anthropic/claude-sonnet-4-5-20250929",
+                            "anthropic/claude-opus-4-1-20250805",
+                            "anthropic/claude-haiku-4-5-20251001",
+                            "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
+                            "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
+                            "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+                        ]
+                    }
+            else:
+                print(f"WARNING: LiteLLM returned status {response.status_code}, using fallback", file=sys.stderr)
+                # Fallback: return hardcoded list from common models
+                return {
+                    "models": [
+                        "ollama/llama3.1:8b",
+                        "anthropic/claude-sonnet-4-5-20250929",
+                        "anthropic/claude-opus-4-1-20250805",
+                        "anthropic/claude-haiku-4-5-20251001",
+                        "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
+                        "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
+                        "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+                    ]
+                }
+    except Exception as e:
+        print(f"WARNING: Failed to get models from LiteLLM: {e}", file=sys.stderr)
+        # Return fallback list
+        return {
+            "models": [
+                "ollama/llama3.1:8b",
+                "anthropic/claude-sonnet-4-5-20250929",
+                "anthropic/claude-opus-4-1-20250805",
+                "anthropic/claude-haiku-4-5-20251001",
+                "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
+                "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
+                "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+            ]
+        }
+
+
+@app.get("/user/{user_email}/models")
+async def get_user_models(user_email: str):
+    """Get list of models available to a specific user"""
+    if user_email not in ORGANIZATION_CONFIG:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_config = ORGANIZATION_CONFIG[user_email]
+    allowed_models = user_config.get("allowed_models", [])
+
+    # If user has "*" access, get all models
+    if "*" in allowed_models:
+        all_models_response = await list_available_models()
+        return {
+            "user": user_email,
+            "models": all_models_response["models"],
+            "has_full_access": True
+        }
+    else:
+        return {
+            "user": user_email,
+            "models": allowed_models,
+            "has_full_access": False
+        }
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

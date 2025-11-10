@@ -54,6 +54,20 @@ docker-compose ps
 docker-compose logs -f
 ```
 
+**What happens during startup:**
+- PostgreSQL and Redis initialize
+- LiteLLM starts and loads model configurations
+- `litellm-init` service automatically creates user API keys (takes ~30-60 seconds)
+- Other services start and connect
+
+You can verify key creation completed:
+```bash
+docker-compose logs litellm-init
+
+# Should see:
+# ✅ LiteLLM API keys setup complete!
+```
+
 ### Step 5: Install Ollama (Local Models)
 
 **On Mac:**
@@ -139,7 +153,37 @@ ORGANIZATION_CONFIG = {
 }
 ```
 
-Then restart admin-service:
+**Important:** The `litellm_key` must also be created in LiteLLM's database. You have two options:
+
+**Option 1: Add to setup script (recommended for new deployments)**
+
+Edit `docker/scripts/setup-litellm-keys.sh` and add your key:
+```bash
+create_key "sk-user-unique-id" "your@email.com" 1000.00 '["*"]'
+```
+
+Then restart to create the key:
+```bash
+cd docker
+docker-compose restart litellm-init
+```
+
+**Option 2: Create manually via API**
+
+```bash
+curl -X POST 'http://localhost:4000/key/generate' \
+  -H "Authorization: Bearer ${LITELLM_MASTER_KEY}" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "key": "sk-user-unique-id",
+    "user_id": "your@email.com",
+    "max_budget": 1000.00,
+    "budget_duration": "30d",
+    "models": ["*"]
+  }'
+```
+
+Finally, restart admin-service:
 
 ```bash
 cd docker

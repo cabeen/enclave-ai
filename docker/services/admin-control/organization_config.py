@@ -58,14 +58,14 @@ ORGANIZATION_CONFIG = {
     },
     "cabeen@gmail.com": {
         "role": "admin",
-        "litellm_key": "sk-MuCPmDHpupzZomuPgtzGdg",  # Generated via LiteLLM /key/generate
+        "litellm_key": "sk-user-2ccffddf",  # Must match key in litellm-config.yaml
         "allowed_models": ["*"],
         "monthly_budget": 1000.00,
         "privacy_mode": "flexible",
         "cloud_allowed": True,
         "signal_enabled": True,
         "registration_password": "mountain-river-2024",
-        "password_used": False,
+        "password_used": True,
         "signal_rate_limits": {
             "messages_per_hour": 50,
             "messages_per_day": 500

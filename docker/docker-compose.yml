@@ -157,6 +157,23 @@ services:
     networks:
       - enclave-network
 
+  # ===== Initialization Service =====
+
+  litellm-init:
+    image: curlimages/curl:latest
+    container_name: litellm-init
+    depends_on:
+      - litellm
+    environment:
+      - LITELLM_URL=http://litellm:4000
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+    volumes:
+      - ./scripts/setup-litellm-keys.sh:/setup-litellm-keys.sh:ro
+    command: sh /setup-litellm-keys.sh
+    networks:
+      - enclave-network
+    restart: "no"
+
 volumes:
   postgres-data:
   redis-data:

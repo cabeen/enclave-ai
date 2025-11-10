@@ -377,8 +377,10 @@ async def handle_command(phone_number: str, user: Dict, command: SignalCommand) 
         return """🤖 **Enclave AI Commands**
 
 /help - Show this help message
-/models - List available models
-/model <name> - Switch to a specific model
+/models - List all available models
+/model - Show current model
+/model <number> - Switch by number (e.g., /model 2)
+/model <name> - Switch by name
 /usage - Show your usage statistics
 /status - Show current model and settings
 /clear - Clear conversation context
@@ -387,19 +389,140 @@ async def handle_command(phone_number: str, user: Dict, command: SignalCommand) 
 Just send a message to chat with the AI!"""
 
     elif cmd == "models":
-        allowed_models = user.get("allowed_models", [])
-        if "*" in allowed_models:
-            models_list = "All models available"
-        else:
-            models_list = "\n".join([f"• {m}" for m in allowed_models])
+        # Get models available to this user from admin service
+        url = f"{ADMIN_SERVICE_URL}/user/{user['email']}/models"
+        async with httpx.AsyncClient() as client:
+            try:
+                response = await client.get(url, timeout=10.0)
+                response.raise_for_status()
+                models_data = response.json()
 
-        return f"📋 **Available Models:**\n\n{models_list}"
+                models = models_data.get("models", [])
+                has_full_access = models_data.get("has_full_access", False)
+
+                # Store the full model list in Redis for numbered selection
+                redis_client.setex(f"signal:model_list:{phone_number}", CONTEXT_TTL, json.dumps(models))
+
+                # Categorize models by type
+                local_models = [(i+1, m) for i, m in enumerate(models) if m.startswith("ollama/")]
+                bedrock_models = [(models.index(m)+1, m) for m in models if m.startswith("bedrock/")]
+                anthropic_models = [(models.index(m)+1, m) for m in models if m.startswith("anthropic/")]
+                openai_models = [(models.index(m)+1, m) for m in models if m.startswith("gpt-") or m.startswith("o1-")]
+                gemini_models = [(models.index(m)+1, m) for m in models if m.startswith("gemini/")]
+                other_models = [(models.index(m)+1, m) for m in models if not any(
+                    m.startswith(prefix) for prefix in ["ollama/", "bedrock/", "anthropic/", "gpt-", "gemini/", "o1-"]
+                )]
+
+                # Build response
+                response_text = "📋 **Available Models:**\n\n"
+
+                if local_models:
+                    response_text += "**🏠 Local (Free, Private):**\n"
+                    for num, model in local_models:
+                        response_text += f"  {num}. {model}\n"
+                    response_text += "\n"
+
+                if bedrock_models:
+                    response_text += "**☁️ AWS Bedrock (Your Account):**\n"
+                    for num, model in bedrock_models:
+                        response_text += f"  {num}. {model}\n"
+                    response_text += "\n"
+
+                if anthropic_models:
+                    response_text += "**🧠 Anthropic Direct API:**\n"
+                    for num, model in anthropic_models:
+                        response_text += f"  {num}. {model}\n"
+                    response_text += "\n"
+
+                if openai_models:
+                    response_text += "**🤖 OpenAI:**\n"
+                    for num, model in openai_models:
+                        response_text += f"  {num}. {model}\n"
+                    response_text += "\n"
+
+                if gemini_models:
+                    response_text += "**🔮 Google Gemini:**\n"
+                    for num, model in gemini_models:
+                        response_text += f"  {num}. {model}\n"
+                    response_text += "\n"
+
+                if other_models:
+                    response_text += "**🌐 Other:**\n"
+                    for num, model in other_models:
+                        response_text += f"  {num}. {model}\n"
+                    response_text += "\n"
+
+                if has_full_access:
+                    response_text += "\n✨ You have access to all models!\n"
+
+                response_text += "\n💡 Use `/model <number>` or `/model <name>` to switch"
+
+                return response_text
+
+            except Exception as e:
+                logger.error(f"Failed to get models: {e}")
+                # Fallback to simple list
+                allowed_models = user.get("allowed_models", [])
+                if "*" in allowed_models:
+                    return "📋 **Available Models:**\n\nAll models available\n\nUse `/model <name>` to switch"
+                else:
+                    models_list = "\n".join([f"{i+1}. {m}" for i, m in enumerate(allowed_models)])
+                    # Store fallback list too
+                    redis_client.setex(f"signal:model_list:{phone_number}", CONTEXT_TTL, json.dumps(allowed_models))
+                    return f"📋 **Available Models:**\n\n{models_list}\n\nUse `/model <number>` or `/model <name>` to switch"
 
     elif cmd == "model":
+        # If no arguments, show current model
         if not command.args:
-            return "❌ Usage: /model <model_name>\n\nUse /models to see available models."
+            current_model = redis_client.get(f"signal:model:{phone_number}") or "ollama/llama3.1:8b"
 
-        model_name = command.args[0]
+            # Try to get the model number if model list exists
+            model_display = current_model
+            model_list_json = redis_client.get(f"signal:model_list:{phone_number}")
+            if model_list_json:
+                try:
+                    model_list = json.loads(model_list_json)
+                    if current_model in model_list:
+                        model_num = model_list.index(current_model) + 1
+                        model_display = f"#{model_num} - {current_model}"
+                except:
+                    pass
+
+            return f"""🤖 **Current Model:**
+
+{model_display}
+
+💡 Use `/model <number>` or `/model <name>` to switch
+Use `/models` to see all available models"""
+
+        model_input = command.args[0]
+
+        # Check if input is a number
+        if model_input.isdigit():
+            model_number = int(model_input)
+
+            # Retrieve the model list from Redis
+            model_list_json = redis_client.get(f"signal:model_list:{phone_number}")
+            if not model_list_json:
+                return "❌ Please run `/models` first to see the numbered list."
+
+            try:
+                model_list = json.loads(model_list_json)
+
+                # Check if number is valid
+                if model_number < 1 or model_number > len(model_list):
+                    return f"❌ Invalid model number. Please choose between 1 and {len(model_list)}.\n\nUse `/models` to see the list."
+
+                # Get model name (model_number is 1-indexed)
+                model_name = model_list[model_number - 1]
+
+            except (json.JSONDecodeError, IndexError) as e:
+                logger.error(f"Failed to parse model list: {e}")
+                return "❌ Error retrieving model list. Please run `/models` again."
+        else:
+            # Treat as model name
+            model_name = model_input
+
         # Store preferred model in Redis
         redis_client.setex(f"signal:model:{phone_number}", CONTEXT_TTL, model_name)
         return f"✅ Switched to model: {model_name}"
@@ -426,9 +549,21 @@ Requests: {stats['requests_count']}"""
         current_model = redis_client.get(f"signal:model:{phone_number}") or "ollama/llama3.1:8b"
         context_count = len(get_conversation_context(phone_number))
 
+        # Try to get the model number if model list exists
+        model_display = current_model
+        model_list_json = redis_client.get(f"signal:model_list:{phone_number}")
+        if model_list_json:
+            try:
+                model_list = json.loads(model_list_json)
+                if current_model in model_list:
+                    model_num = model_list.index(current_model) + 1
+                    model_display = f"#{model_num} - {current_model}"
+            except:
+                pass
+
         return f"""⚙️ **Current Status**
 
-Model: {current_model}
+Model: {model_display}
 Context: {context_count} messages
 Privacy: {user.get('privacy_mode', 'balanced')}
 Role: {user.get('role', 'standard')}"""
