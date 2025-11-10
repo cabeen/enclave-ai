@@ -2,33 +2,32 @@
 # Privacy-focused configuration with direct APIs
 
 model_list:
-  # ===== LOCAL MODELS (Mac Studio via Tailscale) =====
-  # Configure OLLAMA_HOST in .env file
+  # ===== LOCAL MODELS (Ollama on Host) =====
   - model_name: ollama/llama3.1:70b
     litellm_params:
       model: ollama/llama3.1:70b
-      api_base: ${OLLAMA_HOST}
+      api_base: http://host.docker.internal:11434
 
   - model_name: ollama/llama3.1:8b
     litellm_params:
       model: ollama/llama3.1:8b
-      api_base: ${OLLAMA_HOST}
+      api_base: http://host.docker.internal:11434
 
   - model_name: ollama/mistral:7b
     litellm_params:
       model: ollama/mistral:7b
-      api_base: ${OLLAMA_HOST}
+      api_base: http://host.docker.internal:11434
 
   - model_name: ollama/phi3:mini
     litellm_params:
       model: ollama/phi3:mini
-      api_base: ${OLLAMA_HOST}
+      api_base: http://host.docker.internal:11434
 
   # Vision models (local)
   - model_name: ollama/llava:13b
     litellm_params:
       model: ollama/llava:13b
-      api_base: ${OLLAMA_HOST}
+      api_base: http://host.docker.internal:11434
       supports_vision: true
 
   # ===== CLOUD MODELS (Direct APIs) =====
@@ -120,7 +119,9 @@ model_list:
       aws_region_name: ${AWS_REGION}
 
 general_settings:
-  # master_key is loaded from LITELLM_MASTER_KEY environment variable
+  # Master key for admin operations (key generation, etc.)
+  # SECURITY NOTE: In production, rotate this key and keep it secret
+  master_key: sk-d6e7858eaea782ab04e75add6992072f2552a1eefe965d7f2718040616bf706d
 
   # Langfuse integration
   success_callback: ["langfuse"]

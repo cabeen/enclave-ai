@@ -17,14 +17,9 @@ OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
 
-# TEMPORARY WORKAROUND: Bypass LiteLLM and call Ollama directly
-# Reason: After postgres volume recreation, LiteLLM requires API keys in database
-#         but we can't create keys without a valid key (chicken-and-egg problem)
-# TODO: Fix LiteLLM authentication properly:
-#       1. Create initial admin key via database insert or management command
-#       2. Use that key to generate user keys via API
-#       3. Remove this workaround and restore LiteLLM proxy
-USE_OLLAMA_DIRECT = True
+# LiteLLM routing restored - master key configured in litellm-config.yaml
+# User keys generated via /key/generate API and stored in organization_config.py
+USE_OLLAMA_DIRECT = False
 
 # Initialize Langfuse (optional - disable if keys not provided or initialization fails)
 langfuse = None
@@ -166,9 +161,9 @@ async def chat_completions(request: Request):
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Ollama connection error: {str(e)}")
     else:
-        # Forward to LiteLLM with master key (admin-service handles user auth)
+        # Forward to LiteLLM with user's individual key for budget tracking
         headers = {
-            "Authorization": f"Bearer {LITELLM_MASTER_KEY}",
+            "Authorization": f"Bearer {user_config['litellm_key']}",
             "Content-Type": "application/json"
         }
 

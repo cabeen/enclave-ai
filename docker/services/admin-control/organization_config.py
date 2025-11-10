@@ -58,7 +58,7 @@ ORGANIZATION_CONFIG = {
     },
     "cabeen@gmail.com": {
         "role": "admin",
-        "litellm_key": "sk-user-2ccffddf",
+        "litellm_key": "sk-MuCPmDHpupzZomuPgtzGdg",  # Generated via LiteLLM /key/generate
         "allowed_models": ["*"],
         "monthly_budget": 1000.00,
         "privacy_mode": "flexible",
