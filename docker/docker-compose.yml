@@ -123,8 +123,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - MODE=${SIGNAL_MODE:-json-rpc}
-      - AUTO_RECEIVE_SCHEDULE=${SIGNAL_AUTO_RECEIVE_SCHEDULE:-*/1 * * * *}
+      - MODE=${SIGNAL_MODE:-normal}
     volumes:
       - signal-data:/home/.local/share/signal-cli
     restart: unless-stopped

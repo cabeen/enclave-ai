@@ -11,6 +11,8 @@ import redis
 import json
 import os
 import logging
+import asyncio
+import websockets
 from datetime import datetime, timedelta
 
 # Configure logging
@@ -444,46 +446,47 @@ async def delete_context(phone_number: str):
 @app.on_event("startup")
 async def startup_event():
     """Start background message polling on startup"""
-    import asyncio
     asyncio.create_task(poll_signal_messages())
 
 
 async def poll_signal_messages():
-    """Background task to poll for new Signal messages"""
-    logger.info("Starting Signal message polling...")
+    """Background task to receive Signal messages via WebSocket"""
+    logger.info("Starting Signal message WebSocket connection...")
+
+    # Convert http:// to ws:// for WebSocket
+    ws_url = SIGNAL_CLI_REST_API_URL.replace("http://", "ws://").replace("https://", "wss://")
+    ws_url = f"{ws_url}/v1/receive/{SIGNAL_PHONE_NUMBER}"
 
     while True:
         try:
-            # Poll for new messages every 10 seconds
-            url = f"{SIGNAL_CLI_REST_API_URL}/v1/receive/{SIGNAL_PHONE_NUMBER}"
+            async with websockets.connect(ws_url) as websocket:
+                logger.info(f"Connected to Signal WebSocket: {ws_url}")
 
-            async with httpx.AsyncClient() as client:
-                response = await client.get(url, timeout=15.0)
+                async for message in websocket:
+                    try:
+                        # Parse JSON message
+                        data = json.loads(message)
+                        envelope = data.get("envelope", {})
+                        data_message = envelope.get("dataMessage", {})
 
-                if response.status_code == 200:
-                    messages = response.json()
+                        sender = envelope.get("source") or envelope.get("sourceNumber")
+                        message_text = data_message.get("message", "").strip()
 
-                    # Process each message
-                    for msg_envelope in messages:
-                        try:
-                            envelope = msg_envelope.get("envelope", {})
-                            data_message = envelope.get("dataMessage", {})
+                        if sender and message_text and sender != SIGNAL_PHONE_NUMBER:
+                            logger.info(f"Received message from {sender}")
+                            await process_signal_message(sender, message_text)
 
-                            sender = envelope.get("source") or envelope.get("sourceNumber")
-                            message_text = data_message.get("message", "").strip()
+                    except json.JSONDecodeError as e:
+                        logger.error(f"Failed to parse message: {e}")
+                    except Exception as e:
+                        logger.error(f"Error processing message: {e}")
 
-                            if sender and message_text and sender != SIGNAL_PHONE_NUMBER:
-                                logger.info(f"Received message from {sender}")
-                                await process_signal_message(sender, message_text)
-
-                        except Exception as e:
-                            logger.error(f"Error processing message: {e}")
-
+        except websockets.exceptions.WebSocketException as e:
+            logger.error(f"WebSocket error: {e}")
+            await asyncio.sleep(5)  # Wait before reconnecting
         except Exception as e:
-            logger.error(f"Error polling messages: {e}")
-
-        # Wait before next poll
-        await asyncio.sleep(10)
+            logger.error(f"Unexpected error: {e}")
+            await asyncio.sleep(5)
 
 
 if __name__ == "__main__":
