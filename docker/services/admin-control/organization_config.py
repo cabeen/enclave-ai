@@ -55,6 +55,21 @@ ORGANIZATION_CONFIG = {
             "messages_per_hour": 10,
             "messages_per_day": 50
         }
+    },
+    "cabeen@gmail.com": {
+        "role": "admin",
+        "litellm_key": "sk-user-2ccffddf",
+        "allowed_models": ["*"],
+        "monthly_budget": 1000.00,
+        "privacy_mode": "flexible",
+        "cloud_allowed": True,
+        "signal_enabled": True,
+        "registration_password": "mountain-river-2024",
+        "password_used": False,
+        "signal_rate_limits": {
+            "messages_per_hour": 50,
+            "messages_per_day": 500
+        }
     }
 }
 
@@ -93,9 +108,15 @@ ORGANIZATION_CONFIG = {
 # signal_enabled: Boolean - whether Signal interface is enabled
 #   - Must be True for Signal access
 #
-# signal_phone_numbers: List of authorized phone numbers
-#   - Format: "+{country_code}{number}" (e.g., "+12125551234")
-#   - Multiple numbers can map to one email/account
+# registration_password: One-time password for Signal registration
+#   - User sends this password to the bot to link their Signal UUID to their account
+#   - Format: any string (recommend: "word-word-year" for memorability)
+#   - Example: "mountain-river-2024"
+#   - Once used, cannot be reused
+#
+# password_used: Boolean - whether registration password has been consumed
+#   - False: Password is available for registration
+#   - True: Password has been used, cannot register again
 #
 # signal_rate_limits: Message rate limits
 #   - messages_per_hour: Max messages per hour

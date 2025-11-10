@@ -75,6 +75,25 @@ def get_rate_limit_key(phone_number: str, window: str) -> str:
     return f"signal:ratelimit:{phone_number}:{window}"
 
 
+def get_uuid_mapping_key(uuid: str) -> str:
+    """Get Redis key for UUID to email mapping"""
+    return f"signal:uuid_to_email:{uuid}"
+
+
+def save_uuid_user_mapping(uuid: str, email: str):
+    """Save UUID to user email mapping in Redis (permanent)"""
+    key = get_uuid_mapping_key(uuid)
+    redis_client.set(key, email)
+    logger.info(f"Saved UUID→email mapping: {uuid} → {email}")
+
+
+def get_email_from_uuid(uuid: str) -> Optional[str]:
+    """Get user email from UUID mapping"""
+    key = get_uuid_mapping_key(uuid)
+    email = redis_client.get(key)
+    return email
+
+
 def get_conversation_context(phone_number: str) -> List[Dict]:
     """Retrieve conversation context from Redis"""
     key = get_conversation_key(phone_number)
@@ -153,23 +172,43 @@ def increment_rate_limit(phone_number: str):
     redis_client.expire(day_key, 86400)
 
 
-async def send_signal_message(phone_number: str, message: str):
+async def resolve_uuid_to_phone(uuid: str) -> Optional[str]:
+    """Resolve Signal UUID to phone number using contacts API"""
+    url = f"{SIGNAL_CLI_REST_API_URL}/v1/identities/{SIGNAL_PHONE_NUMBER}/{uuid}"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(url, timeout=10.0)
+            if response.status_code == 200:
+                data = response.json()
+                phone = data.get("number")
+                if phone:
+                    logger.info(f"Resolved UUID {uuid} to phone {phone}")
+                    return phone
+            logger.warning(f"Could not resolve UUID {uuid} to phone number")
+            return None
+        except Exception as e:
+            logger.error(f"Failed to resolve UUID {uuid}: {e}")
+            return None
+
+
+async def send_signal_message(phone_or_uuid: str, message: str):
     """Send a Signal message via signal-cli-rest-api"""
     url = f"{SIGNAL_CLI_REST_API_URL}/v2/send"
 
     payload = {
         "message": message,
         "number": SIGNAL_PHONE_NUMBER,
-        "recipients": [phone_number]
+        "recipients": [phone_or_uuid]
     }
 
     async with httpx.AsyncClient() as client:
         try:
             response = await client.post(url, json=payload, timeout=30.0)
             response.raise_for_status()
-            logger.info(f"Sent message to {phone_number}")
+            logger.info(f"Sent message to {phone_or_uuid}")
         except Exception as e:
-            logger.error(f"Failed to send message to {phone_number}: {e}")
+            logger.error(f"Failed to send message to {phone_or_uuid}: {e}")
             raise
 
 
@@ -187,6 +226,59 @@ async def get_user_by_phone(phone_number: str) -> Optional[Dict]:
         except Exception as e:
             logger.error(f"Failed to get user by phone {phone_number}: {e}")
             return None
+
+
+async def get_user_by_email(email: str) -> Optional[Dict]:
+    """Get user configuration from admin service by email"""
+    url = f"{ADMIN_SERVICE_URL}/user/{email}"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(url, timeout=10.0)
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return response.json()
+        except Exception as e:
+            logger.error(f"Failed to get user by email {email}: {e}")
+            return None
+
+
+async def verify_registration_password(password: str) -> Optional[Dict]:
+    """Verify registration password and return user if valid and unused"""
+    url = f"{ADMIN_SERVICE_URL}/signal/verify-password"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(
+                url,
+                json={"password": password},
+                timeout=10.0
+            )
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return response.json()
+        except Exception as e:
+            logger.error(f"Failed to verify registration password: {e}")
+            return None
+
+
+async def mark_password_used(email: str):
+    """Mark registration password as used for a user"""
+    url = f"{ADMIN_SERVICE_URL}/signal/mark-password-used"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.post(
+                url,
+                json={"email": email},
+                timeout=10.0
+            )
+            response.raise_for_status()
+            logger.info(f"Marked registration password as used for {email}")
+        except Exception as e:
+            logger.error(f"Failed to mark password as used for {email}: {e}")
 
 
 async def call_llm(user_email: str, phone_number: str, message: str, model: Optional[str] = None) -> str:
@@ -326,13 +418,51 @@ async def process_signal_message(sender: str, message_text: str):
     """Process incoming Signal message"""
     logger.info(f"Processing message from {sender}: {message_text[:50]}...")
 
-    # Get user by phone number
-    user = await get_user_by_phone(sender)
+    # Keep track of original sender (UUID)
+    original_sender = sender
+    user_email = None
+
+    # If sender is a UUID, try to get the mapped user email
+    if not sender.startswith("+"):
+        # This is a UUID, check if we have a user mapping
+        user_email = get_email_from_uuid(sender)
+        if user_email:
+            logger.info(f"Resolved UUID {sender} to registered user {user_email}")
+
+    # If no registered user found, check if this is a password registration attempt
+    if not user_email:
+        # Check if message is a registration password
+        password = message_text.strip()
+        user_data = await verify_registration_password(password)
+
+        if user_data:
+            # Valid password! Register this UUID to the user
+            user_email = user_data["email"]
+            save_uuid_user_mapping(original_sender, user_email)
+            await mark_password_used(user_email)
+
+            await send_signal_message(
+                original_sender,
+                f"✅ Successfully registered!\n\nWelcome, {user_data.get('email')}!\n\nYou can now use the bot. Try sending a message or use /help to see available commands."
+            )
+            return
+        else:
+            # Not a valid password - prompt for registration
+            logger.warning(f"Unregistered user attempted access: {original_sender}")
+            await send_signal_message(
+                original_sender,
+                "👋 Welcome to Enclave AI!\n\nPlease send your registration password to get started.\n\nContact your administrator if you don't have a registration password."
+            )
+            return
+
+    # Get full user configuration
+    user = await get_user_by_email(user_email)
 
     if not user:
+        logger.error(f"User email {user_email} mapped but not found in config")
         await send_signal_message(
-            sender,
-            "❌ Your phone number is not authorized. Please contact your administrator."
+            original_sender,
+            "❌ Configuration error. Please contact your administrator."
         )
         return
 
@@ -466,20 +596,46 @@ async def poll_signal_messages():
                     try:
                         # Parse JSON message
                         data = json.loads(message)
+
+                        # Always log full message for debugging
+                        logger.info(f"RAW WebSocket message: {json.dumps(data, indent=2)[:1000]}")
+
                         envelope = data.get("envelope", {})
                         data_message = envelope.get("dataMessage", {})
+                        sync_message = envelope.get("syncMessage", {})
 
-                        sender = envelope.get("source") or envelope.get("sourceNumber")
-                        message_text = data_message.get("message", "").strip()
+                        # Try to get sender phone number or UUID
+                        sender = (
+                            envelope.get("sourceNumber") or
+                            envelope.get("sourceE164") or
+                            envelope.get("source") or
+                            envelope.get("sourceUuid")
+                        )
+
+                        # Get message text, handling None
+                        message_text = data_message.get("message") or sync_message.get("message") or ""
+                        if message_text:
+                            message_text = message_text.strip()
 
                         if sender and message_text and sender != SIGNAL_PHONE_NUMBER:
+                            # If sender is a UUID (no + prefix), try to resolve it to phone number
+                            if not sender.startswith("+"):
+                                logger.info(f"Received UUID {sender}, attempting to resolve to phone number")
+                                phone = await resolve_uuid_to_phone(sender)
+                                if phone:
+                                    sender = phone
+                                else:
+                                    logger.warning(f"Could not resolve UUID {sender} to phone, using UUID")
+
                             logger.info(f"Received message from {sender}")
                             await process_signal_message(sender, message_text)
+                        elif not sender and message_text:
+                            logger.warning(f"Received message but no sender identified: {json.dumps(envelope)[:200]}")
 
                     except json.JSONDecodeError as e:
                         logger.error(f"Failed to parse message: {e}")
                     except Exception as e:
-                        logger.error(f"Error processing message: {e}")
+                        logger.error(f"Error processing message: {e}", exc_info=True)
 
         except websockets.exceptions.WebSocketException as e:
             logger.error(f"WebSocket error: {e}")

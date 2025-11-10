@@ -146,7 +146,7 @@ services:
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - ADMIN_SERVICE_URL=http://admin-service:8000
-      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
     volumes:
       - ./services/signal-adapter:/app
     restart: unless-stopped

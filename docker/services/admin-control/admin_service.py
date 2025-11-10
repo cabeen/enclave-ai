@@ -15,10 +15,17 @@ LITELLM_URL = os.getenv("LITELLM_URL", "http://localhost:4000")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
 
-langfuse = Langfuse(
-    public_key=LANGFUSE_PUBLIC_KEY,
-    secret_key=LANGFUSE_SECRET_KEY
-)
+# Initialize Langfuse (optional - will gracefully fail if not available)
+try:
+    langfuse = Langfuse(
+        public_key=LANGFUSE_PUBLIC_KEY,
+        secret_key=LANGFUSE_SECRET_KEY
+    )
+    LANGFUSE_ENABLED = True
+except Exception as e:
+    print(f"WARNING: Langfuse initialization failed: {e}. Continuing without observability.", file=sys.stderr)
+    langfuse = None
+    LANGFUSE_ENABLED = False
 
 # Load organization configuration
 try:
@@ -77,16 +84,21 @@ async def chat_completions(request: Request):
                    f"Available models: {', '.join(allowed_models)}"
         )
 
-    # Create Langfuse trace
-    trace = langfuse.trace(
-        name="admin-chat",
-        user_id=user_email,
-        metadata={
-            "role": user_config["role"],
-            "model": model,
-            "privacy_mode": user_config.get("privacy_mode")
-        }
-    )
+    # Create Langfuse trace (if enabled)
+    trace = None
+    if LANGFUSE_ENABLED and langfuse:
+        try:
+            trace = langfuse.trace(
+                name="admin-chat",
+                user_id=user_email,
+                metadata={
+                    "role": user_config["role"],
+                    "model": model,
+                    "privacy_mode": user_config.get("privacy_mode")
+                }
+            )
+        except Exception as e:
+            print(f"WARNING: Langfuse trace creation failed: {e}", file=sys.stderr)
 
     # Forward to LiteLLM with user's dedicated API key
     headers = {
@@ -163,6 +175,59 @@ async def get_user_stats(user_email: str):
         "remaining": user_config["monthly_budget"] - spend_data.get("current_month_spend", 0),
         "requests_count": spend_data.get("total_requests", 0)
     }
+
+
+@app.get("/user/{user_email}")
+async def get_user_by_email(user_email: str):
+    """Get user configuration by email"""
+    if user_email not in ORGANIZATION_CONFIG:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user_config = ORGANIZATION_CONFIG[user_email]
+    # Don't expose sensitive keys
+    response = {k: v for k, v in user_config.items() if k not in ["litellm_key", "registration_password"]}
+    response["email"] = user_email
+    return response
+
+
+@app.post("/signal/verify-password")
+async def verify_registration_password(request: Request):
+    """Verify a registration password and return user if valid and unused"""
+    body = await request.json()
+    password = body.get("password", "").strip()
+
+    # Search for user with matching unused password
+    for email, config in ORGANIZATION_CONFIG.items():
+        if not config.get("signal_enabled", False):
+            continue
+
+        reg_password = config.get("registration_password")
+        password_used = config.get("password_used", False)
+
+        if reg_password and reg_password == password and not password_used:
+            # Found matching unused password
+            return {
+                "email": email,
+                "role": config.get("role"),
+                "allowed_models": config.get("allowed_models", [])
+            }
+
+    raise HTTPException(status_code=404, detail="Invalid or already used registration password")
+
+
+@app.post("/signal/mark-password-used")
+async def mark_password_as_used(request: Request):
+    """Mark a user's registration password as used"""
+    body = await request.json()
+    email = body.get("email")
+
+    if email not in ORGANIZATION_CONFIG:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Mark password as used (in-memory only)
+    ORGANIZATION_CONFIG[email]["password_used"] = True
+
+    return {"status": "success", "email": email}
 
 
 @app.get("/signal/user/{phone_number}")

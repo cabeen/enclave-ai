@@ -202,6 +202,14 @@ echo ""
 # Restart admin-service if running
 if docker ps | grep -q admin-service; then
     echo -e "${BLUE}ℹ${NC} Restarting admin-service to apply changes..."
-    docker-compose restart admin-service
-    echo -e "${GREEN}✓${NC} Admin service restarted"
+
+    # Find docker-compose.yml and restart from that directory
+    COMPOSE_DIR="$SCRIPT_DIR/../docker"
+    if [ -f "$COMPOSE_DIR/docker-compose.yml" ]; then
+        (cd "$COMPOSE_DIR" && docker-compose restart admin-service)
+        echo -e "${GREEN}✓${NC} Admin service restarted"
+    else
+        echo -e "${YELLOW}⚠${NC} Could not find docker-compose.yml"
+        echo -e "${YELLOW}ℹ${NC} Manually restart: cd docker && docker-compose restart admin-service"
+    fi
 fi
