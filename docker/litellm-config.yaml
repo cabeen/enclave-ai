@@ -49,23 +49,22 @@ model_list:
   #     supports_vision: true
 
   # Anthropic - Direct connection
+  # NOTE: Don't specify api_key here - LiteLLM uses ANTHROPIC_API_KEY env var
   - model_name: anthropic/claude-sonnet-4-20250514
     litellm_params:
       model: claude-sonnet-4-20250514
-      api_key: ${ANTHROPIC_API_KEY}
-      supports_vision: true
 
-  - model_name: anthropic/claude-opus-4-20250514
-    litellm_params:
-      model: claude-opus-4-20250514
-      api_key: ${ANTHROPIC_API_KEY}
-      supports_vision: true
+  # - model_name: anthropic/claude-opus-4-20250514
+  #   litellm_params:
+  #     model: claude-opus-4-20250514
+  #     api_key: ${ANTHROPIC_API_KEY}
+  #     supports_vision: true
 
-  - model_name: anthropic/claude-3-5-sonnet-20241022
-    litellm_params:
-      model: claude-3-5-sonnet-20241022
-      api_key: ${ANTHROPIC_API_KEY}
-      supports_vision: true
+  # - model_name: anthropic/claude-3-5-sonnet-20241022
+  #   litellm_params:
+  #     model: claude-3-5-sonnet-20241022
+  #     api_key: ${ANTHROPIC_API_KEY}
+  #     supports_vision: true
 
   # Google Gemini - Direct connection
   # - model_name: gemini/gemini-pro

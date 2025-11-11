@@ -65,7 +65,7 @@ ORGANIZATION_CONFIG = {
         "cloud_allowed": True,
         "signal_enabled": True,
         "registration_password": "mountain-river-2024",
-        "password_used": True,
+        "password_used": False,
         "signal_rate_limits": {
             "messages_per_hour": 50,
             "messages_per_day": 500
