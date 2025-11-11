@@ -65,9 +65,18 @@ def parse_command(text: str) -> Optional[SignalCommand]:
     return SignalCommand(command=command, args=args)
 
 
-def get_conversation_key(phone_number: str) -> str:
-    """Get Redis key for conversation context"""
-    return f"signal:context:{phone_number}"
+def get_conversation_key(sender_id: str, model: Optional[str] = None) -> str:
+    """Get Redis key for conversation context
+
+    Args:
+        sender_id: Signal sender UUID
+        model: Optional model name for per-model context separation
+    """
+    if model:
+        # Replace slashes to avoid Redis key issues: ollama/llama3.1:8b -> ollama:llama3.1:8b
+        safe_model = model.replace("/", ":")
+        return f"signal:context:{sender_id}:{safe_model}"
+    return f"signal:context:{sender_id}"
 
 
 def get_rate_limit_key(phone_number: str, window: str) -> str:
@@ -94,9 +103,14 @@ def get_email_from_uuid(uuid: str) -> Optional[str]:
     return email
 
 
-def get_conversation_context(phone_number: str) -> List[Dict]:
-    """Retrieve conversation context from Redis"""
-    key = get_conversation_key(phone_number)
+def get_conversation_context(sender_id: str, model: Optional[str] = None) -> List[Dict]:
+    """Retrieve conversation context from Redis
+
+    Args:
+        sender_id: Signal sender UUID
+        model: Optional model name for per-model context
+    """
+    key = get_conversation_key(sender_id, model)
     context_json = redis_client.get(key)
 
     if context_json:
@@ -104,9 +118,15 @@ def get_conversation_context(phone_number: str) -> List[Dict]:
     return []
 
 
-def save_conversation_context(phone_number: str, context: List[Dict]):
-    """Save conversation context to Redis"""
-    key = get_conversation_key(phone_number)
+def save_conversation_context(sender_id: str, context: List[Dict], model: Optional[str] = None):
+    """Save conversation context to Redis
+
+    Args:
+        sender_id: Signal sender UUID
+        context: Conversation messages
+        model: Optional model name for per-model context
+    """
+    key = get_conversation_key(sender_id, model)
     redis_client.setex(
         key,
         CONTEXT_TTL,
@@ -114,9 +134,16 @@ def save_conversation_context(phone_number: str, context: List[Dict]):
     )
 
 
-def add_to_context(phone_number: str, role: str, content: str):
-    """Add message to conversation context"""
-    context = get_conversation_context(phone_number)
+def add_to_context(sender_id: str, role: str, content: str, model: Optional[str] = None):
+    """Add message to conversation context
+
+    Args:
+        sender_id: Signal sender UUID
+        role: Message role (user/assistant)
+        content: Message content
+        model: Optional model name for per-model context
+    """
+    context = get_conversation_context(sender_id, model)
     context.append({
         "role": role,
         "content": content,
@@ -127,13 +154,29 @@ def add_to_context(phone_number: str, role: str, content: str):
     if len(context) > 20:
         context = context[-20:]
 
-    save_conversation_context(phone_number, context)
+    save_conversation_context(sender_id, context, model)
 
 
-def clear_context(phone_number: str):
-    """Clear conversation context"""
-    key = get_conversation_key(phone_number)
-    redis_client.delete(key)
+def clear_context(sender_id: str, model: Optional[str] = None):
+    """Clear conversation context
+
+    Args:
+        sender_id: Signal sender UUID
+        model: Optional model name. If None, clears all contexts for this sender
+    """
+    if model:
+        # Clear specific model's context
+        key = get_conversation_key(sender_id, model)
+        redis_client.delete(key)
+    else:
+        # Clear all model contexts for this sender
+        pattern = f"signal:context:{sender_id}:*"
+        keys = redis_client.keys(pattern)
+        if keys:
+            redis_client.delete(*keys)
+        # Also clear the base context key (legacy/no-model context)
+        base_key = get_conversation_key(sender_id)
+        redis_client.delete(base_key)
 
 
 def check_rate_limit(phone_number: str, limits: Dict[str, int]) -> tuple[bool, str]:
@@ -292,10 +335,19 @@ async def mark_password_used(email: str):
             logger.error(f"Failed to mark password as used for {email}: {e}")
 
 
-async def call_llm(user_email: str, phone_number: str, message: str, model: Optional[str] = None) -> str:
-    """Call admin service to get LLM response"""
-    # Get conversation context
-    context = get_conversation_context(phone_number)
+async def call_llm(user_email: str, sender_id: str, message: str, model: Optional[str] = None) -> str:
+    """Call admin service to get LLM response
+
+    Args:
+        user_email: User's email address
+        sender_id: Signal sender UUID
+        message: User message
+        model: Model to use for completion
+    """
+    selected_model = model or "ollama/llama3.1:8b"
+
+    # Get conversation context for this specific model
+    context = get_conversation_context(sender_id, selected_model)
 
     # Build messages array
     messages = []
@@ -314,14 +366,16 @@ async def call_llm(user_email: str, phone_number: str, message: str, model: Opti
     # Call admin service
     url = f"{ADMIN_SERVICE_URL}/v1/chat/completions"
 
+    logger.info(f"Sending to LLM - model: {selected_model}, user: {user_email}")
+
     payload = {
-        "model": model or "ollama/llama3.1:8b",
+        "model": selected_model,
         "messages": messages
     }
 
     headers = {
         "X-User-Email": user_email,
-        "X-Signal-Phone": phone_number,
+        "X-Signal-Phone": sender_id,
         "Content-Type": "application/json"
     }
 
@@ -334,9 +388,9 @@ async def call_llm(user_email: str, phone_number: str, message: str, model: Opti
             # Extract assistant response
             assistant_message = result["choices"][0]["message"]["content"]
 
-            # Save to context
-            add_to_context(phone_number, "user", message)
-            add_to_context(phone_number, "assistant", assistant_message)
+            # Save to context (per-model)
+            add_to_context(sender_id, "user", message, selected_model)
+            add_to_context(sender_id, "assistant", assistant_message, selected_model)
 
             return assistant_message
 
@@ -353,8 +407,14 @@ async def call_llm(user_email: str, phone_number: str, message: str, model: Opti
             return "❌ Sorry, there was an error processing your request."
 
 
-async def handle_command(phone_number: str, user: Dict, command: SignalCommand) -> str:
-    """Handle Signal bot commands"""
+async def handle_command(sender_id: str, user: Dict, command: SignalCommand) -> str:
+    """Handle Signal bot commands
+
+    Args:
+        sender_id: Signal sender UUID
+        user: User configuration dict
+        command: Parsed command
+    """
     cmd = command.command
 
     if cmd == "help":
@@ -367,10 +427,13 @@ async def handle_command(phone_number: str, user: Dict, command: SignalCommand) 
 /model <name> - Switch by name
 /usage - Show your usage statistics
 /status - Show current model and settings
-/clear - Clear conversation context
-/new - Start a new conversation
+/clear - Clear current model's context
+/clear all - Clear all models' context
+/new - Start a new conversation (alias for /clear)
 
-Just send a message to chat with the AI!"""
+Just send a message to chat with the AI!
+
+💡 **Note:** Each model has its own conversation history."""
 
     elif cmd == "models":
         # Get models available to this user from admin service
@@ -385,7 +448,7 @@ Just send a message to chat with the AI!"""
                 has_full_access = models_data.get("has_full_access", False)
 
                 # Store the full model list in Redis for numbered selection
-                redis_client.setex(f"signal:model_list:{phone_number}", CONTEXT_TTL, json.dumps(models))
+                redis_client.setex(f"signal:model_list:{sender_id}", CONTEXT_TTL, json.dumps(models))
 
                 # Categorize models by type
                 local_models = [(i+1, m) for i, m in enumerate(models) if m.startswith("ollama/")]
@@ -452,17 +515,17 @@ Just send a message to chat with the AI!"""
                 else:
                     models_list = "\n".join([f"{i+1}. {m}" for i, m in enumerate(allowed_models)])
                     # Store fallback list too
-                    redis_client.setex(f"signal:model_list:{phone_number}", CONTEXT_TTL, json.dumps(allowed_models))
+                    redis_client.setex(f"signal:model_list:{sender_id}", CONTEXT_TTL, json.dumps(allowed_models))
                     return f"📋 **Available Models:**\n\n{models_list}\n\nUse `/model <number>` or `/model <name>` to switch"
 
     elif cmd == "model":
         # If no arguments, show current model
         if not command.args:
-            current_model = redis_client.get(f"signal:model:{phone_number}") or "ollama/llama3.1:8b"
+            current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
 
             # Try to get the model number if model list exists
             model_display = current_model
-            model_list_json = redis_client.get(f"signal:model_list:{phone_number}")
+            model_list_json = redis_client.get(f"signal:model_list:{sender_id}")
             if model_list_json:
                 try:
                     model_list = json.loads(model_list_json)
@@ -486,7 +549,7 @@ Use `/models` to see all available models"""
             model_number = int(model_input)
 
             # Retrieve the model list from Redis
-            model_list_json = redis_client.get(f"signal:model_list:{phone_number}")
+            model_list_json = redis_client.get(f"signal:model_list:{sender_id}")
             if not model_list_json:
                 return "❌ Please run `/models` first to see the numbered list."
 
@@ -508,7 +571,7 @@ Use `/models` to see all available models"""
             model_name = model_input
 
         # Store preferred model in Redis
-        redis_client.setex(f"signal:model:{phone_number}", CONTEXT_TTL, model_name)
+        redis_client.setex(f"signal:model:{sender_id}", CONTEXT_TTL, model_name)
         return f"✅ Switched to model: {model_name}"
 
     elif cmd == "usage":
@@ -530,12 +593,12 @@ Requests: {stats['requests_count']}"""
                 return "❌ Could not retrieve usage statistics."
 
     elif cmd == "status":
-        current_model = redis_client.get(f"signal:model:{phone_number}") or "ollama/llama3.1:8b"
-        context_count = len(get_conversation_context(phone_number))
+        current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
+        context_count = len(get_conversation_context(sender_id, current_model))
 
         # Try to get the model number if model list exists
         model_display = current_model
-        model_list_json = redis_client.get(f"signal:model_list:{phone_number}")
+        model_list_json = redis_client.get(f"signal:model_list:{sender_id}")
         if model_list_json:
             try:
                 model_list = json.loads(model_list_json)
@@ -548,13 +611,23 @@ Requests: {stats['requests_count']}"""
         return f"""⚙️ **Current Status**
 
 Model: {model_display}
-Context: {context_count} messages
+Context: {context_count} messages (for this model)
 Privacy: {user.get('privacy_mode', 'balanced')}
 Role: {user.get('role', 'standard')}"""
 
     elif cmd in ["clear", "new"]:
-        clear_context(phone_number)
-        return "✅ Conversation cleared. Starting fresh!"
+        # Check if "all" argument is provided
+        clear_all = command.args and command.args[0].lower() == "all"
+
+        if clear_all:
+            # Clear all model contexts
+            clear_context(sender_id, model=None)
+            return "✅ Cleared conversation history for all models. Starting fresh!"
+        else:
+            # Clear current model's context only
+            current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
+            clear_context(sender_id, model=current_model)
+            return f"✅ Cleared conversation history for {current_model}. Starting fresh!\n\n💡 Use `/clear all` to clear all models' history."
 
     else:
         return f"❌ Unknown command: /{cmd}\n\nUse /help to see available commands."
@@ -659,8 +732,10 @@ async def process_signal_message(sender: str, message_text: str, timestamp: int 
     else:
         # Get preferred model
         preferred_model = redis_client.get(f"signal:model:{sender}")
+        logger.info(f"Retrieved model from Redis for {sender}: {preferred_model}")
 
         # Call LLM
+        logger.info(f"Calling LLM with model: {preferred_model}")
         response = await call_llm(user["email"], sender, message_text, preferred_model)
         await send_signal_message(
             sender,
@@ -733,22 +808,33 @@ async def health_check():
     }
 
 
-@app.get("/context/{phone_number}")
-async def get_context(phone_number: str):
-    """Get conversation context for a phone number (admin/debug)"""
-    context = get_conversation_context(phone_number)
+@app.get("/context/{sender_id}")
+async def get_context_endpoint(sender_id: str, model: Optional[str] = None):
+    """Get conversation context for a sender (admin/debug)
+
+    Args:
+        sender_id: Signal sender UUID
+        model: Optional model name to get specific model's context
+    """
+    context = get_conversation_context(sender_id, model)
     return {
-        "phone_number": phone_number,
+        "sender_id": sender_id,
+        "model": model or "default",
         "message_count": len(context),
         "context": context
     }
 
 
-@app.delete("/context/{phone_number}")
-async def delete_context(phone_number: str):
-    """Clear conversation context for a phone number (admin)"""
-    clear_context(phone_number)
-    return {"status": "cleared", "phone_number": phone_number}
+@app.delete("/context/{sender_id}")
+async def delete_context_endpoint(sender_id: str, model: Optional[str] = None):
+    """Clear conversation context for a sender (admin)
+
+    Args:
+        sender_id: Signal sender UUID
+        model: Optional model name. If None, clears all models' contexts
+    """
+    clear_context(sender_id, model)
+    return {"status": "cleared", "sender_id": sender_id, "model": model or "all"}
 
 
 @app.on_event("startup")
