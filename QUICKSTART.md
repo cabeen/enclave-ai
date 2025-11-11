@@ -129,19 +129,22 @@ curl http://localhost:8080/v1/accounts
 # Should see your bot number in the list
 ```
 
-**5. Set bot profile (name and avatar):**
+**5. Set bot profile name:**
 
 This step prevents the bot from appearing as "Unknown Contact" in Signal.
 
 ```bash
-# Set profile name and avatar (using docker/logo.png)
-AVATAR_BASE64=$(base64 -i docker/logo.png)
+# Set the bot name
 curl -X PUT http://localhost:8080/v1/profiles/${BOT_PHONE_NUMBER} \
   -H "Content-Type: application/json" \
-  -d "{\"name\": \"Enclave AI\", \"given_name\": \"Enclave\", \"family_name\": \"AI\", \"avatar\": \"$AVATAR_BASE64\"}"
+  -d '{"name": "Enclave AI"}'
 ```
 
-**Note:** The avatar may take a few minutes to appear in Signal clients. The bot name should appear immediately.
+**Note about avatars:** Avatar uploads via the signal-cli-rest-api can be unreliable. The REST API may accept the request (returns 204) but not actually upload the avatar to Signal's servers. If you need to set an avatar, you may need to:
+1. Use the Signal desktop/mobile app to manually set the bot's avatar
+2. Or use signal-cli command line directly (more complex)
+
+For most use cases, having the name set is sufficient to identify the bot.
 
 ### Step 7: Add Your User
 
@@ -149,7 +152,7 @@ Edit `docker/services/admin-control/organization_config.py` and add yourself:
 
 ```python
 ORGANIZATION_CONFIG = {
-    "your@email.com": {
+    "your-username": {
         "role": "admin",
         "litellm_key": "sk-user-unique-id",  # Make this unique
         "allowed_models": ["*"],  # All models, or list specific ones
@@ -173,7 +176,7 @@ ORGANIZATION_CONFIG = {
 
 Edit `docker/scripts/setup-litellm-keys.sh` and add your key:
 ```bash
-create_key "sk-user-unique-id" "your@email.com" 1000.00 '["*"]'
+create_key "sk-user-unique-id" "your-username" 1000.00 '["*"]'
 ```
 
 Then restart to create the key:
@@ -190,7 +193,7 @@ curl -X POST 'http://localhost:4000/key/generate' \
   -H 'Content-Type: application/json' \
   -d '{
     "key": "sk-user-unique-id",
-    "user_id": "your@email.com",
+    "user_id": "your-username",
     "max_budget": 1000.00,
     "budget_duration": "30d",
     "models": ["*"]
@@ -516,7 +519,7 @@ cat docker/services/admin-control/organization_config.py
 # 1. Create a new user config with a new password
 # 2. Or clear the UUID mapping in Redis:
 #    docker exec -it redis redis-cli
-#    DEL signal:uuid_to_email:<your-uuid>
+#    DEL signal:uuid_to_username:<your-uuid>
 
 # Restart admin-service
 docker-compose restart admin-service
