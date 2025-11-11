@@ -71,22 +71,12 @@ except ImportError:
             "privacy_mode": "flexible",
             "cloud_allowed": True,
             "signal_enabled": True,
-            "signal_phone_numbers": ["+12125551234"],
             "signal_rate_limits": {
                 "messages_per_hour": 50,
                 "messages_per_day": 500
             }
         }
     }
-
-
-def get_user_by_phone(phone_number: str):
-    """Find user configuration by Signal phone number"""
-    for email, config in ORGANIZATION_CONFIG.items():
-        phone_numbers = config.get("signal_phone_numbers", [])
-        if phone_number in phone_numbers:
-            return {"email": email, **config}
-    return None
 
 
 @app.post("/v1/chat/completions")
@@ -309,20 +299,6 @@ async def mark_password_as_used(request: Request):
     redis_client.set(password_used_key, "true")
 
     return {"status": "success", "email": email}
-
-
-@app.get("/signal/user/{phone_number}")
-async def get_user_by_phone_number(phone_number: str):
-    """Get user configuration by Signal phone number"""
-    user = get_user_by_phone(phone_number)
-
-    if not user:
-        raise HTTPException(status_code=404, detail="Phone number not authorized")
-
-    # Don't expose the litellm_key in the response
-    response = {k: v for k, v in user.items() if k != "litellm_key"}
-
-    return response
 
 
 @app.get("/models")

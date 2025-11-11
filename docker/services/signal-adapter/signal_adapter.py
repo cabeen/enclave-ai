@@ -239,22 +239,6 @@ async def send_signal_message(phone_or_uuid: str, message: str, quote_timestamp:
             raise
 
 
-async def get_user_by_phone(phone_number: str) -> Optional[Dict]:
-    """Get user configuration from admin service by phone number"""
-    url = f"{ADMIN_SERVICE_URL}/signal/user/{phone_number}"
-
-    async with httpx.AsyncClient() as client:
-        try:
-            response = await client.get(url, timeout=10.0)
-            if response.status_code == 404:
-                return None
-            response.raise_for_status()
-            return response.json()
-        except Exception as e:
-            logger.error(f"Failed to get user by phone {phone_number}: {e}")
-            return None
-
-
 async def get_user_by_email(email: str) -> Optional[Dict]:
     """Get user configuration from admin service by email"""
     url = f"{ADMIN_SERVICE_URL}/user/{email}"

@@ -11,7 +11,6 @@ ORGANIZATION_CONFIG = {
         "privacy_mode": "flexible",
         "cloud_allowed": True,
         "signal_enabled": True,
-        "signal_phone_numbers": ["+12125551234"],
         "signal_rate_limits": {
             "messages_per_hour": 50,
             "messages_per_day": 500
@@ -32,7 +31,6 @@ ORGANIZATION_CONFIG = {
         "privacy_mode": "balanced",
         "cloud_allowed": True,
         "signal_enabled": True,
-        "signal_phone_numbers": ["+15551234567"],
         "signal_rate_limits": {
             "messages_per_hour": 20,
             "messages_per_day": 200
@@ -50,7 +48,6 @@ ORGANIZATION_CONFIG = {
         "privacy_mode": "strict",
         "cloud_allowed": False,
         "signal_enabled": True,
-        "signal_phone_numbers": ["+15559876543"],
         "signal_rate_limits": {
             "messages_per_hour": 10,
             "messages_per_day": 50
@@ -111,11 +108,7 @@ ORGANIZATION_CONFIG = {
 #   - User sends this password to the bot to link their Signal UUID to their account
 #   - Format: any string (recommend: "word-word-year" for memorability)
 #   - Example: "mountain-river-2024"
-#   - Once used, cannot be reused
-#
-# password_used: Boolean - whether registration password has been consumed
-#   - False: Password is available for registration
-#   - True: Password has been used, cannot register again
+#   - Once used, the password is marked as consumed in Redis and cannot be reused
 #
 # signal_rate_limits: Message rate limits
 #   - messages_per_hour: Max messages per hour
