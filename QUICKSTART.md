@@ -129,6 +129,20 @@ curl http://localhost:8080/v1/accounts
 # Should see your bot number in the list
 ```
 
+**5. Set bot profile (name and avatar):**
+
+This step prevents the bot from appearing as "Unknown Contact" in Signal.
+
+```bash
+# Set profile name and avatar (using docker/logo.png)
+AVATAR_BASE64=$(base64 -i docker/logo.png)
+curl -X PUT http://localhost:8080/v1/profiles/${BOT_PHONE_NUMBER} \
+  -H "Content-Type: application/json" \
+  -d "{\"name\": \"Enclave AI\", \"given_name\": \"Enclave\", \"family_name\": \"AI\", \"avatar\": \"$AVATAR_BASE64\"}"
+```
+
+**Note:** The avatar may take a few minutes to appear in Signal clients. The bot name should appear immediately.
+
 ### Step 7: Add Your User
 
 Edit `docker/services/admin-control/organization_config.py` and add yourself:
