@@ -134,6 +134,29 @@ See [Architecture docs](./docs/ARCHITECTURE.md) for detailed design.
 
 ---
 
+## Known Issues & TODO
+
+### Known Limitations
+
+**Signal Bot Avatar Upload**
+- **Issue:** Avatar uploads via signal-cli-rest-api REST endpoint fail silently. The API returns 204 (success) but avatars don't appear in Signal clients.
+- **Root Cause:** The signal-cli-rest-api doesn't properly forward avatar data to Signal servers (requests complete in ~120ms instead of expected ~1000ms+).
+- **Workaround:**
+  - Bot name ("Enclave AI") works correctly and prevents "Unknown Contact" display
+  - If avatar is required: manually set via Signal Desktop/Mobile app linked to the bot number
+- **Status:** Investigating alternative approaches (direct signal-cli command line usage)
+
+### Future Enhancements
+
+- [ ] Web dashboard for admin controls and usage analytics
+- [ ] Group chat support for Signal conversations
+- [ ] File attachment handling (images, documents)
+- [ ] Voice message support
+- [ ] Multi-language support beyond English
+- [ ] Docker Hub images for easier deployment
+
+---
+
 ## Support
 
 - **Issues:** [GitHub Issues](https://github.com/yourusername/enclave-ai/issues)
