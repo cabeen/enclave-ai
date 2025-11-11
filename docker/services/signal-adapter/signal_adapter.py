@@ -588,7 +588,8 @@ async def process_signal_message(sender: str, message_text: str, timestamp: int 
             await mark_password_used(user_email)
 
             # Add user as a contact in Signal (so they don't show as "Unknown")
-            contact_name = user_email.split("@")[0].title()  # Use first part of email as name
+            # Handle both email addresses and plain identifiers
+            contact_name = user_email.split("@")[0].title() if "@" in user_email else user_email.title()
             await add_signal_contact(original_sender, contact_name)
 
             await send_signal_message(
