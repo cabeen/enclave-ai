@@ -7,6 +7,7 @@ from langfuse import Langfuse
 from datetime import datetime
 import os
 import sys
+import redis
 
 app = FastAPI(title="Enclave AI Admin Control Service")
 
@@ -16,6 +17,9 @@ LITELLM_MASTER_KEY = os.getenv("LITELLM_MASTER_KEY")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
 
 # LiteLLM routing restored - master key configured in litellm-config.yaml
 # User keys generated via /key/generate API and stored in organization_config.py
@@ -44,6 +48,14 @@ if LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY:
         LANGFUSE_ENABLED = False
 else:
     print("Langfuse disabled (no keys provided)", file=sys.stderr)
+
+# Initialize Redis connection
+redis_client = redis.Redis(
+    host=REDIS_HOST,
+    port=REDIS_PORT,
+    password=REDIS_PASSWORD if REDIS_PASSWORD else None,
+    decode_responses=True
+)
 
 # Load organization configuration
 try:
@@ -267,7 +279,10 @@ async def verify_registration_password(request: Request):
             continue
 
         reg_password = config.get("registration_password")
-        password_used = config.get("password_used", False)
+
+        # Check Redis for password_used status instead of config file
+        password_used_key = f"signal:password_used:{email}"
+        password_used = redis_client.get(password_used_key) == "true"
 
         if reg_password and reg_password == password and not password_used:
             # Found matching unused password
@@ -289,8 +304,9 @@ async def mark_password_as_used(request: Request):
     if email not in ORGANIZATION_CONFIG:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Mark password as used (in-memory only)
-    ORGANIZATION_CONFIG[email]["password_used"] = True
+    # Mark password as used in Redis (persistent)
+    password_used_key = f"signal:password_used:{email}"
+    redis_client.set(password_used_key, "true")
 
     return {"status": "success", "email": email}
 

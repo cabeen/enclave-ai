@@ -102,6 +102,7 @@ services:
     depends_on:
       - litellm
       - langfuse-server
+      - redis
     environment:
       - LITELLM_URL=http://litellm:4000
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
@@ -111,6 +112,9 @@ services:
       - LANGFUSE_HOST=http://langfuse-server:3000
       - PARENT_ALERT_WEBHOOK=${PARENT_ALERT_WEBHOOK:-}
       - ADMIN_ALERT_WEBHOOK=${ADMIN_ALERT_WEBHOOK:-}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
     volumes:
       - ./services/admin-control:/app
     restart: unless-stopped
