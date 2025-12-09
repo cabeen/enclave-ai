@@ -484,6 +484,42 @@ docker-compose restart admin-service
 
 ## Troubleshooting
 
+### Shell Environment Variables Override .env
+
+Docker Compose uses both the `.env` file AND any exported environment variables from your shell. Shell variables take precedence, which can cause confusing issues.
+
+**Symptoms:**
+- Services use old/wrong API keys
+- Langfuse shows "Invalid credentials" even with correct keys in `.env`
+- Changes to `.env` don't seem to take effect
+
+**Check for exported variables:**
+```bash
+# See if any service-related vars are exported
+env | grep -E "LANGFUSE|ANTHROPIC|OPENAI|GEMINI|LITELLM"
+```
+
+**Fix:**
+```bash
+# Unset the conflicting variables
+unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY
+# Or for all service variables:
+unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY
+
+# Then recreate the containers
+cd docker
+docker-compose up -d --force-recreate
+```
+
+**Prevention:** Avoid running `export` with API keys in your terminal. If you need to test API keys, use a subshell or set them inline:
+```bash
+# Good: inline variable (doesn't persist)
+ANTHROPIC_API_KEY=sk-xxx curl ...
+
+# Bad: exported variable (persists and overrides .env)
+export ANTHROPIC_API_KEY=sk-xxx
+```
+
 ### Mac-Specific Issues
 
 **Port 7000 already in use (macOS Control Center)**

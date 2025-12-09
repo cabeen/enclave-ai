@@ -447,7 +447,8 @@ async def call_llm(user_email: str, sender_id: str, message: str, model: Optiona
 
     payload = {
         "model": selected_model,
-        "messages": messages
+        "messages": messages,
+        "user": user_email  # For LiteLLM Langfuse user attribution
     }
 
     headers = {
