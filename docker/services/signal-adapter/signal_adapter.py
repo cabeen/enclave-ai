@@ -552,7 +552,7 @@ Just send a message to chat with the AI!
                 response_text = "📋 **Available Models:**\n\n"
 
                 if local_models:
-                    response_text += "**🏠 Local (Free, Private):**\n"
+                    response_text += "**🏠 Local (Private):**\n"
                     for num, model in local_models:
                         response_text += f"  {num}. {model}\n"
                     response_text += "\n"
@@ -587,10 +587,7 @@ Just send a message to chat with the AI!
                         response_text += f"  {num}. {model}\n"
                     response_text += "\n"
 
-                if has_full_access:
-                    response_text += "\n✨ You have access to all models!\n"
-
-                response_text += "\n💡 Use `/model <number>` or `/model <name>` to switch"
+                response_text += "💡 Use `/model <number>` or `/model <name>` to switch"
 
                 return response_text
 
