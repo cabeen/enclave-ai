@@ -1,0 +1,202 @@
+# Enclave AI - Product Document
+
+## Vision
+
+A private AI system for high-net-worth individuals and family offices who demand complete control over their data. ChatGPT-level capabilities, running on hardware they own, accessible from anywhere.
+
+## Target Market
+
+**Primary: High-Net-Worth Individuals & Family Offices**
+- Privacy-conscious executives, entrepreneurs, investors
+- Family offices managing sensitive information
+- Individuals who already use Signal, VPNs, and encrypted services
+- Willingness to pay: $500-2,000/month for managed service
+
+**Use Cases:**
+- Business strategy and ideation (without IP exposure)
+- Legal document review and drafting
+- Financial analysis and planning
+- Personal matters they don't want in cloud provider logs
+- Family coordination with varying access levels
+
+## Product Overview
+
+### The Pitch
+
+> "Your private AI runs on a Mac Studio in your home. Your family and team each get their own accounts with private conversation history. Access via web from any device, or via Signal when mobile. Same powerful models as ChatGPT, but your data never leaves your property."
+
+### Three-Layer Security Model
+
+```
+┌─────────────────────────────────────────────────────┐
+│  OUTER: Network Layer (Tailscale)                   │
+│  Only invited devices can reach the system          │
+│                                                     │
+│  ┌─────────────────────────────────────────────┐   │
+│  │  MIDDLE: User Layer (Authentication)        │   │
+│  │  Individual accounts, separate histories    │   │
+│  │                                             │   │
+│  │  ┌─────────────────────────────────────┐   │   │
+│  │  │  INNER: Hardware Layer              │   │   │
+│  │  │  Physical device in client's home   │   │   │
+│  │  │  Encrypted disk, client controls    │   │   │
+│  │  └─────────────────────────────────────┘   │   │
+│  └─────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────┘
+```
+
+| Layer | Protection |
+|-------|------------|
+| **Network** | Zero public internet exposure. Only invited devices on private tailnet. |
+| **User** | Individual accounts with isolated conversation history. Role-based access. |
+| **Hardware** | Data at rest on client-owned, encrypted hardware. Physical "kill switch." |
+
+## Architecture
+
+### Hardware
+
+**Recommended: Mac Studio M2 Ultra (192GB RAM)**
+- Runs Llama 3.1 70B locally with room to spare
+- Silent operation (suitable for home office)
+- macOS security features (FileVault, Secure Enclave)
+- Price: ~$8,000
+
+### Software Stack
+
+```
+Mac Studio
+├── Ollama (local LLM inference)
+│   └── Llama 3.1 70B, vision models, etc.
+├── Docker Stack
+│   ├── Open WebUI (web interface, multi-user)
+│   ├── LiteLLM (model routing, fallback to cloud)
+│   ├── PostgreSQL (users, conversations)
+│   ├── Redis (sessions, cache)
+│   └── Signal Adapter (mobile interface)
+└── Tailscale (secure network access)
+```
+
+### Access Methods
+
+| Method | Use Case | How |
+|--------|----------|-----|
+| **Web UI** | Primary desktop/laptop use | Via Tailscale, any browser |
+| **Signal** | Mobile, quick queries | Encrypted messaging app |
+| **API** | Power users, integrations | Tailscale + API key |
+
+## Features
+
+### Core (MVP)
+- [x] Multi-model chat (local + cloud fallback)
+- [x] Image/vision support
+- [x] Signal mobile interface
+- [x] Conversation history
+- [ ] Web UI (Open WebUI integration)
+- [ ] Multi-user authentication
+- [ ] Tailscale networking
+- [ ] Per-user conversation isolation
+
+### Future
+- [ ] Document processing (PDF, Word, Excel)
+- [ ] Voice input/output
+- [ ] Calendar/email integration
+- [ ] Custom knowledge bases (RAG)
+- [ ] Usage analytics dashboard
+- [ ] Automated backups
+
+## Service Tiers
+
+### Tier 1: Enclave Home ($1,500/month)
+- Mac Studio hardware (client purchases, ~$8K)
+- Full software stack installation
+- Up to 5 user accounts
+- Signal + Web access
+- Remote monitoring & support
+- Monthly check-in call
+
+### Tier 2: Enclave Family Office ($2,500/month)
+- Everything in Tier 1
+- Up to 20 user accounts
+- Role-based permissions
+- Priority support (4-hour response)
+- Quarterly security review
+- Custom model fine-tuning available
+
+### Tier 3: Setup Only ($10,000 one-time)
+- Hardware + software installation
+- Training session
+- 90 days of support
+- Self-managed after
+
+## Competitive Positioning
+
+| | ChatGPT/Claude | Enclave AI |
+|---|----------------|------------|
+| **Data Privacy** | Provider sees all | Client-only |
+| **Data Location** | Provider's cloud | Client's hardware |
+| **Subpoena Risk** | Provider can comply | Nothing to subpoena |
+| **Uptime Dependency** | Provider outages | Client controls |
+| **Cost** | $20-200/month | $1,500+/month |
+| **Target** | Mass market | Privacy-premium |
+
+## Go-to-Market
+
+### Phase 1: Validate (Month 1-2)
+- 3-5 beta clients from personal network
+- Refine installation process
+- Gather testimonials
+- Price sensitivity testing
+
+### Phase 2: Launch (Month 3-4)
+- Landing page with clear positioning
+- Case study from beta client
+- Referral program (HNW networks are tight)
+- Target: 10 paying clients
+
+### Phase 3: Scale (Month 5+)
+- Partnership with family office consultants
+- Wealth manager referral network
+- Consider additional hardware options (Linux server, cloud-hybrid)
+- Target: 30-50 clients
+
+## Economics
+
+| Clients | Monthly Revenue | Annual | Margin (est.) |
+|---------|-----------------|--------|---------------|
+| 10 | $17,500 | $210K | ~80% |
+| 30 | $52,500 | $630K | ~85% |
+| 50 | $87,500 | $1.05M | ~85% |
+
+**Cost Structure:**
+- Your time (primary cost)
+- Tailscale business ($5/user/month)
+- Cloud API fallback (pass-through)
+- No office, no employees initially
+
+## Risks & Mitigations
+
+| Risk | Mitigation |
+|------|------------|
+| Hardware failure | Remote monitoring, spare parts, AppleCare |
+| Support burden | Clear SLA, async-first, scheduled calls |
+| Model quality vs cloud | Cloud fallback option, regular Ollama updates |
+| Tailscale dependency | Standard WireGuard as backup |
+| Client technical issues | White-glove onboarding, documentation |
+
+## Success Metrics
+
+- **Client retention** > 90% annually
+- **NPS** > 50
+- **Support tickets** < 2/client/month
+- **Referral rate** > 30% of new clients
+
+---
+
+## Next Steps
+
+1. Integrate Open WebUI into stack
+2. Configure multi-user authentication
+3. Document Tailscale setup process
+4. Test on Mac Studio hardware
+5. Create landing page
+6. Identify 3 beta clients
