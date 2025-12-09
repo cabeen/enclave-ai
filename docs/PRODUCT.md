@@ -183,6 +183,24 @@ Mac Studio
 | Tailscale dependency | Standard WireGuard as backup |
 | Client technical issues | White-glove onboarding, documentation |
 
+## IP & Source Code Considerations
+
+**Reality:** Software running on client hardware means clients have potential access to source code. A technical person could inspect Docker configurations and container contents.
+
+**Why this isn't a significant risk:**
+
+1. **The technology is commodity** - Core components (Open WebUI, LiteLLM, Ollama) are already open source. Our integration adds value, not proprietary technology.
+
+2. **Service is the moat, not code** - Clients pay for setup, support, updates, and expertise. They're paying to *not* deal with the technical complexity.
+
+3. **HNW clients don't want to DIY** - Target market explicitly values white-glove service. If they wanted to self-host, they'd hire their own engineer.
+
+4. **Trust is the real barrier** - Clients need someone they trust to maintain their private AI. That relationship isn't replicable by copying code.
+
+**Analogy:** A personal chef could share their recipes. You're still paying for them to show up and cook.
+
+**Future option if needed:** Pre-built Docker images from a private registry would hide source while still running on client hardware. Adds operational complexity but provides additional IP protection.
+
 ## Success Metrics
 
 - **Client retention** > 90% annually
