@@ -5,7 +5,12 @@
       "Bash(docker-compose logs:*)",
       "Bash(docker-compose restart:*)",
       "Bash(curl:*)",
-      "Bash(docker exec:*)"
+      "Bash(docker exec:*)",
+      "Bash(docker run:*)",
+      "Bash(bbernhard/signal-cli-rest-api:latest )",
+      "Bash(signal-cli:*)",
+      "Bash(docker-compose start:*)",
+      "Bash(docker-compose up:*)"
     ],
     "deny": [],
     "ask": []
