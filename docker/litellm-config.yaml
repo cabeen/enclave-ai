@@ -13,6 +13,13 @@ model_list:
       model: ollama/llama3.1:8b
       api_base: http://host.docker.internal:11434
 
+  # Vision models (local)
+  - model_name: ollama/moondream
+    litellm_params:
+      model: ollama/moondream
+      api_base: http://host.docker.internal:11434
+      supports_vision: true
+
   # - model_name: ollama/mistral:7b
   #   litellm_params:
   #     model: ollama/mistral:7b
@@ -54,11 +61,9 @@ model_list:
     litellm_params:
       model: claude-sonnet-4-20250514
 
-  # - model_name: anthropic/claude-opus-4-20250514
-  #   litellm_params:
-  #     model: claude-opus-4-20250514
-  #     api_key: ${ANTHROPIC_API_KEY}
-  #     supports_vision: true
+  - model_name: anthropic/claude-opus-4-20250514
+    litellm_params:
+      model: claude-opus-4-20250514
 
   # - model_name: anthropic/claude-3-5-sonnet-20241022
   #   litellm_params:
@@ -67,44 +72,44 @@ model_list:
   #     supports_vision: true
 
   # Google Gemini - Direct connection
-  # - model_name: gemini/gemini-pro
-  #   litellm_params:
-  #     model: gemini/gemini-pro
-  #     api_key: ${GEMINI_API_KEY}
+  # NOTE: Don't specify api_key here - LiteLLM uses GEMINI_API_KEY env var
+  - model_name: gemini/gemini-2.5-pro
+    litellm_params:
+      model: gemini/gemini-2.5-pro
 
-  # - model_name: gemini/gemini-1.5-pro
-  #   litellm_params:
-  #     model: gemini/gemini-1.5-pro
-  #     api_key: ${GEMINI_API_KEY}
-  #     supports_vision: true
+  - model_name: gemini/gemini-2.5-flash
+    litellm_params:
+      model: gemini/gemini-2.5-flash
 
-  # - model_name: gemini/gemini-1.5-flash
-  #   litellm_params:
-  #     model: gemini/gemini-1.5-flash
-  #     api_key: ${GEMINI_API_KEY}
-  #     supports_vision: true
+  - model_name: gemini/gemini-2.0-flash
+    litellm_params:
+      model: gemini/gemini-2.0-flash
+
+  - model_name: gemini/gemini-2.0-flash-lite
+    litellm_params:
+      model: gemini/gemini-2.0-flash-lite
 
   # ===== AWS BEDROCK (Second-party - runs in your AWS account) =====
   # Uses IAM role from EC2 instance (no API keys needed)
 
-  # Claude models via Bedrock
-  - model_name: bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0
-    litellm_params:
-      model: bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0
-      aws_region_name: ${AWS_REGION}
-      supports_vision: true
+  # Claude models via Bedrock (coming soon)
+  # - model_name: bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0
+  #   litellm_params:
+  #     model: bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0
+  #     aws_region_name: ${AWS_REGION}
+  #     supports_vision: true
 
-  - model_name: bedrock/anthropic.claude-opus-4-1-20250805-v1:0
-    litellm_params:
-      model: bedrock/anthropic.claude-opus-4-1-20250805-v1:0
-      aws_region_name: ${AWS_REGION}
-      supports_vision: true
+  # - model_name: bedrock/anthropic.claude-opus-4-1-20250805-v1:0
+  #   litellm_params:
+  #     model: bedrock/anthropic.claude-opus-4-1-20250805-v1:0
+  #     aws_region_name: ${AWS_REGION}
+  #     supports_vision: true
 
-  - model_name: bedrock/anthropic.claude-haiku-4-5-20251001-v1:0
-    litellm_params:
-      model: bedrock/anthropic.claude-haiku-4-5-20251001-v1:0
-      aws_region_name: ${AWS_REGION}
-      supports_vision: true
+  # - model_name: bedrock/anthropic.claude-haiku-4-5-20251001-v1:0
+  #   litellm_params:
+  #     model: bedrock/anthropic.claude-haiku-4-5-20251001-v1:0
+  #     aws_region_name: ${AWS_REGION}
+  #     supports_vision: true
 
   # Amazon Titan models
   # - model_name: bedrock/amazon.titan-text-express-v1

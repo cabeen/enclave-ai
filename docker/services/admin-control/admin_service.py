@@ -17,6 +17,7 @@ LITELLM_MASTER_KEY = os.getenv("LITELLM_MASTER_KEY")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://host.docker.internal:11434")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
+LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "http://langfuse-server:3000")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
@@ -34,7 +35,7 @@ if LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY:
         langfuse = Langfuse(
             public_key=LANGFUSE_PUBLIC_KEY,
             secret_key=LANGFUSE_SECRET_KEY,
-            enabled=True,
+            host=LANGFUSE_HOST,
             flush_at=1,  # Flush immediately to catch errors early
             flush_interval=1
         )
@@ -175,7 +176,7 @@ async def chat_completions(request: Request):
                     f"{LITELLM_URL}/chat/completions",
                     json=body,
                     headers=headers,
-                    timeout=60.0
+                    timeout=120.0  # Increased for vision models
                 )
 
                 response.raise_for_status()
@@ -200,12 +201,22 @@ async def chat_completions(request: Request):
                 return result
 
         except httpx.HTTPStatusError as e:
+            # Log detailed error for debugging
+            error_detail = str(e)
+            try:
+                error_body = e.response.json()
+                error_detail = f"{e} - Response: {error_body}"
+                print(f"LiteLLM error response: {error_body}", file=sys.stderr)
+            except:
+                error_detail = f"{e} - Response: {e.response.text[:500]}"
+                print(f"LiteLLM error text: {e.response.text[:500]}", file=sys.stderr)
+
             if e.response.status_code == 429:
                 raise HTTPException(
                     status_code=429,
                     detail="Monthly budget exceeded. Please contact admin."
                 )
-            raise HTTPException(status_code=e.response.status_code, detail=str(e))
+            raise HTTPException(status_code=e.response.status_code, detail=error_detail)
 
 
 @app.get("/health")
@@ -330,12 +341,13 @@ async def list_available_models():
                     return {
                         "models": [
                             "ollama/llama3.1:8b",
-                            "anthropic/claude-sonnet-4-5-20250929",
-                            "anthropic/claude-opus-4-1-20250805",
-                            "anthropic/claude-haiku-4-5-20251001",
-                            "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
-                            "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
-                            "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+                            "ollama/moondream",
+                            "anthropic/claude-sonnet-4-20250514",
+                            "anthropic/claude-opus-4-20250514",
+                            "gemini/gemini-2.5-pro",
+                            "gemini/gemini-2.5-flash",
+                            "gemini/gemini-2.0-flash",
+                            "gemini/gemini-2.0-flash-lite"
                         ]
                     }
             else:
@@ -344,12 +356,13 @@ async def list_available_models():
                 return {
                     "models": [
                         "ollama/llama3.1:8b",
-                        "anthropic/claude-sonnet-4-5-20250929",
-                        "anthropic/claude-opus-4-1-20250805",
-                        "anthropic/claude-haiku-4-5-20251001",
-                        "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
-                        "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
-                        "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+                        "ollama/moondream",
+                        "anthropic/claude-sonnet-4-20250514",
+                        "anthropic/claude-opus-4-20250514",
+                        "gemini/gemini-2.5-pro",
+                        "gemini/gemini-2.5-flash",
+                        "gemini/gemini-2.0-flash",
+                        "gemini/gemini-2.0-flash-lite"
                     ]
                 }
     except Exception as e:
@@ -358,12 +371,13 @@ async def list_available_models():
         return {
             "models": [
                 "ollama/llama3.1:8b",
-                "anthropic/claude-sonnet-4-5-20250929",
-                "anthropic/claude-opus-4-1-20250805",
-                "anthropic/claude-haiku-4-5-20251001",
-                "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
-                "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
-                "bedrock/anthropic.claude-haiku-4-5-20251001-v1:0"
+                "ollama/moondream",
+                "anthropic/claude-sonnet-4-20250514",
+                "anthropic/claude-opus-4-20250514",
+                "gemini/gemini-2.5-pro",
+                "gemini/gemini-2.5-flash",
+                "gemini/gemini-2.0-flash",
+                "gemini/gemini-2.0-flash-lite"
             ]
         }
 

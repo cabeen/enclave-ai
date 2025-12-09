@@ -129,22 +129,37 @@ curl http://localhost:8080/v1/accounts
 # Should see your bot number in the list
 ```
 
-**5. Set bot profile name:**
+**5. Set bot profile (name and avatar):**
 
-This step prevents the bot from appearing as "Unknown Contact" in Signal.
+This step sets the bot's display name and avatar in Signal.
 
 ```bash
-# Set the bot name
+# First, set the bot name via REST API
 curl -X PUT http://localhost:8080/v1/profiles/${BOT_PHONE_NUMBER} \
   -H "Content-Type: application/json" \
   -d '{"name": "Enclave AI"}'
+
+# Then, set the avatar using signal-cli directly
+# (REST API avatar uploads are unreliable, so we use the CLI)
+
+# Stop the REST API to release the database lock
+docker-compose stop signal-cli-rest-api
+
+# Run signal-cli to update profile with avatar
+docker run --rm \
+  --entrypoint signal-cli \
+  --user 1000:1000 \
+  -v docker_signal-data:/home/.local/share/signal-cli \
+  -v "$(pwd)/docker/logo.png:/tmp/logo.png" \
+  bbernhard/signal-cli-rest-api:latest \
+  --config /home/.local/share/signal-cli \
+  -a ${BOT_PHONE_NUMBER} updateProfile --name "Enclave AI" --avatar /tmp/logo.png
+
+# Restart the REST API
+docker-compose start signal-cli-rest-api
 ```
 
-**Note about avatars:** Avatar uploads via the signal-cli-rest-api can be unreliable. The REST API may accept the request (returns 204) but not actually upload the avatar to Signal's servers. If you need to set an avatar, you may need to:
-1. Use the Signal desktop/mobile app to manually set the bot's avatar
-2. Or use signal-cli command line directly (more complex)
-
-For most use cases, having the name set is sufficient to identify the bot.
+**Note:** The avatar should appear in Signal after sending a new message to the bot. You can use your own image by replacing `docker/logo.png` with your preferred avatar file.
 
 ### Step 7: Add Your User
 
@@ -249,6 +264,43 @@ docker-compose logs -f signal-adapter
 ```
 
 **Note:** Once you're registered, you don't need the password again. The system remembers your Signal ID.
+
+### Step 10: Setup Langfuse (Observability Dashboard)
+
+Langfuse provides a dashboard to monitor all LLM requests, costs, and performance.
+
+**1. Create a Langfuse account:**
+- Go to http://localhost:3001
+- Click **Sign Up** and create an account (local, doesn't need real email)
+
+**2. Create a project:**
+- Click **"+ New Project"**
+- Name it "Enclave AI" (or any name you prefer)
+
+**3. Generate API keys:**
+- Go to **Settings** (gear icon) → **API Keys**
+- Click **"+ Create new API keys"**
+- Copy the **Public Key** and **Secret Key**
+
+**4. Update your `.env` file:**
+```bash
+# Edit .env file (in repository root)
+LANGFUSE_PUBLIC_KEY=pk-lf-xxxxx   # Your generated public key
+LANGFUSE_SECRET_KEY=sk-lf-xxxxx   # Your generated secret key
+```
+
+**5. Restart services to apply:**
+```bash
+cd docker
+docker-compose up -d --force-recreate litellm
+```
+
+**6. Verify it's working:**
+- Send a message to the bot
+- Check http://localhost:3001 → **Traces** section
+- You should see your conversation logged!
+
+**Note:** If traces don't appear, make sure you don't have old `LANGFUSE_*` environment variables exported in your shell (run `unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY` if needed).
 
 ## AWS Deployment (Production)
 

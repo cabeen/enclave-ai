@@ -16,9 +16,10 @@ A self-hosted AI system that lets you interact with language models (like Llama,
 
 **Key Features:**
 - 📱 Chat via Signal - no new apps to learn
-- 🔒 90% of requests stay on your hardware (100% private)
+- 🖼️ Vision support - send images for AI analysis
+- 🔒 End-to-end encryption to your hardware (100% private) if you choose
 - 🎛️ You choose which models to use (local private models or cloud APIs)
-- 📊 Complete visibility into usage and costs
+- 📊 Complete visibility into usage and costs via Langfuse
 - 👥 Multi-user support with per-user permissions
 
 ---
@@ -134,19 +135,7 @@ See [Architecture docs](./docs/ARCHITECTURE.md) for detailed design.
 
 ---
 
-## Known Issues & TODO
-
-### Known Limitations
-
-**Signal Bot Avatar Upload**
-- **Issue:** Avatar uploads via signal-cli-rest-api REST endpoint fail silently. The API returns 204 (success) but avatars don't appear in Signal clients.
-- **Root Cause:** The signal-cli-rest-api doesn't properly forward avatar data to Signal servers (requests complete in ~120ms instead of expected ~1000ms+).
-- **Workaround:**
-  - Bot name ("Enclave AI") works correctly and prevents "Unknown Contact" display
-  - If avatar is required: manually set via Signal Desktop/Mobile app linked to the bot number
-- **Status:** Investigating alternative approaches (direct signal-cli command line usage)
-
-### Future Enhancements
+## TODO & Future Enhancements
 
 - [ ] Web dashboard for admin controls and usage analytics
 - [ ] Group chat support for Signal conversations

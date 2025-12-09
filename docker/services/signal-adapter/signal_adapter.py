@@ -13,6 +13,7 @@ import os
 import logging
 import asyncio
 import websockets
+import base64
 from datetime import datetime, timedelta
 
 # Configure logging
@@ -282,6 +283,48 @@ async def send_signal_message(phone_or_uuid: str, message: str, quote_timestamp:
             raise
 
 
+async def fetch_attachment(attachment_id: str) -> Optional[tuple[bytes, str]]:
+    """Fetch attachment data from signal-cli-rest-api
+
+    Args:
+        attachment_id: The attachment ID from the message
+
+    Returns:
+        Tuple of (image_bytes, content_type) or None if failed
+    """
+    url = f"{SIGNAL_CLI_REST_API_URL}/v1/attachments/{attachment_id}"
+
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(url, timeout=30.0)
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "application/octet-stream")
+            logger.info(f"Fetched attachment {attachment_id}: {len(response.content)} bytes, type: {content_type}")
+            return response.content, content_type
+        except Exception as e:
+            logger.error(f"Failed to fetch attachment {attachment_id}: {e}")
+            return None
+
+
+def is_vision_model(model_name: str) -> bool:
+    """Check if a model supports vision/image inputs"""
+    vision_models = [
+        "llama3.2-vision",
+        "llava",
+        "moondream",
+        "bakllava",
+        "gpt-4-vision",
+        "gpt-4o",
+        "gpt-4-turbo",
+        "claude-3",
+        "claude-sonnet",  # Claude Sonnet 4+ supports vision
+        "claude-opus",    # Claude Opus supports vision
+        "gemini",
+    ]
+    model_lower = model_name.lower()
+    return any(vm in model_lower for vm in vision_models)
+
+
 async def get_user_by_email(email: str) -> Optional[Dict]:
     """Get user configuration from admin service by email"""
     url = f"{ADMIN_SERVICE_URL}/user/{email}"
@@ -335,7 +378,7 @@ async def mark_password_used(email: str):
             logger.error(f"Failed to mark password as used for {email}: {e}")
 
 
-async def call_llm(user_email: str, sender_id: str, message: str, model: Optional[str] = None) -> str:
+async def call_llm(user_email: str, sender_id: str, message: str, model: Optional[str] = None, images: Optional[List[Dict]] = None) -> str:
     """Call admin service to get LLM response
 
     Args:
@@ -343,6 +386,7 @@ async def call_llm(user_email: str, sender_id: str, message: str, model: Optiona
         sender_id: Signal sender UUID
         message: User message
         model: Model to use for completion
+        images: Optional list of image dicts with 'data' (base64) and 'media_type' keys
     """
     selected_model = model or "ollama/llama3.1:8b"
 
@@ -357,16 +401,49 @@ async def call_llm(user_email: str, sender_id: str, message: str, model: Optiona
             "content": msg["content"]
         })
 
-    # Add current user message
-    messages.append({
-        "role": "user",
-        "content": message
-    })
+    # Build current user message content
+    if images and is_vision_model(selected_model):
+        # Multimodal message with images
+        content = []
+
+        # Add text first if present
+        if message:
+            content.append({
+                "type": "text",
+                "text": message
+            })
+        else:
+            # Default prompt for image-only messages
+            content.append({
+                "type": "text",
+                "text": "What's in this image?"
+            })
+
+        # Add images
+        for img in images:
+            content.append({
+                "type": "image_url",
+                "image_url": {
+                    "url": f"data:{img['media_type']};base64,{img['data']}"
+                }
+            })
+
+        messages.append({
+            "role": "user",
+            "content": content
+        })
+        logger.info(f"Built multimodal message with {len(images)} image(s)")
+    else:
+        # Text-only message
+        messages.append({
+            "role": "user",
+            "content": message
+        })
 
     # Call admin service
     url = f"{ADMIN_SERVICE_URL}/v1/chat/completions"
 
-    logger.info(f"Sending to LLM - model: {selected_model}, user: {user_email}")
+    logger.info(f"Sending to LLM - model: {selected_model}, user: {user_email}, has_images: {bool(images)}")
 
     payload = {
         "model": selected_model,
@@ -388,8 +465,9 @@ async def call_llm(user_email: str, sender_id: str, message: str, model: Optiona
             # Extract assistant response
             assistant_message = result["choices"][0]["message"]["content"]
 
-            # Save to context (per-model)
-            add_to_context(sender_id, "user", message, selected_model)
+            # Save to context (per-model) - only save text for context, not images
+            context_message = message if message else "[Image]"
+            add_to_context(sender_id, "user", context_message, selected_model)
             add_to_context(sender_id, "assistant", assistant_message, selected_model)
 
             return assistant_message
@@ -633,9 +711,18 @@ Role: {user.get('role', 'standard')}"""
         return f"❌ Unknown command: /{cmd}\n\nUse /help to see available commands."
 
 
-async def process_signal_message(sender: str, message_text: str, timestamp: int = None):
-    """Process incoming Signal message with optional timestamp for threading"""
-    logger.info(f"Processing message from {sender}: {message_text[:50]}...")
+async def process_signal_message(sender: str, message_text: str, timestamp: int = None, attachments: List[Dict] = None):
+    """Process incoming Signal message with optional timestamp for threading and attachments
+
+    Args:
+        sender: Signal sender UUID or phone number
+        message_text: Text content of the message
+        timestamp: Message timestamp for threading
+        attachments: List of attachment dicts with 'id', 'contentType', etc.
+    """
+    log_msg = message_text[:50] if message_text else "[No text]"
+    attachment_info = f" + {len(attachments)} attachment(s)" if attachments else ""
+    logger.info(f"Processing message from {sender}: {log_msg}...{attachment_info}")
 
     # Keep track of original sender (UUID) for threading
     original_sender = sender
@@ -716,8 +803,8 @@ async def process_signal_message(sender: str, message_text: str, timestamp: int 
     # Increment rate limit
     increment_rate_limit(sender)
 
-    # Check if it's a command
-    command = parse_command(message_text)
+    # Check if it's a command (only if there's text, not just an image)
+    command = parse_command(message_text) if message_text else None
 
     if command:
         # Handle command
@@ -734,15 +821,63 @@ async def process_signal_message(sender: str, message_text: str, timestamp: int 
         preferred_model = redis_client.get(f"signal:model:{sender}")
         logger.info(f"Retrieved model from Redis for {sender}: {preferred_model}")
 
+        # Process image attachments if any
+        images = []
+        if attachments:
+            for attachment in attachments:
+                content_type = attachment.get("contentType", "")
+                attachment_id = attachment.get("id")
+
+                # Only process image attachments
+                if content_type.startswith("image/") and attachment_id:
+                    logger.info(f"Fetching image attachment: {attachment_id} ({content_type})")
+                    result = await fetch_attachment(attachment_id)
+                    if result:
+                        image_bytes, actual_content_type = result
+                        image_base64 = base64.b64encode(image_bytes).decode('utf-8')
+                        # Use actual content type from fetch response, not Signal's reported type
+                        # Signal sometimes reports wrong content type (e.g., png when it's actually jpeg)
+                        media_type = actual_content_type if actual_content_type.startswith("image/") else content_type
+                        images.append({
+                            "data": image_base64,
+                            "media_type": media_type
+                        })
+                        logger.info(f"Successfully processed image attachment: {len(image_bytes)} bytes, media_type: {media_type}")
+                    else:
+                        logger.warning(f"Failed to fetch attachment {attachment_id}")
+                else:
+                    logger.info(f"Skipping non-image attachment: {content_type}")
+
+        # Check if user is trying to send an image without a vision model
+        if images and not is_vision_model(preferred_model or "ollama/llama3.1:8b"):
+            response = f"""📷 Image received, but your current model doesn't support vision.
+
+Your current model: {preferred_model or 'ollama/llama3.1:8b'}
+
+To analyze images, switch to a vision model:
+• `/model ollama/llava` (local, free)
+• `/model ollama/llama3.2-vision` (local, free)
+• `/model anthropic/claude-3-5-sonnet-latest` (cloud, $$)
+
+Use `/models` to see all available options."""
+            await send_signal_message(
+                sender,
+                response,
+                quote_timestamp=timestamp,
+                quote_author=original_sender,
+                quote_text=message_text or "[Image]"
+            )
+            return
+
         # Call LLM
-        logger.info(f"Calling LLM with model: {preferred_model}")
-        response = await call_llm(user["email"], sender, message_text, preferred_model)
+        logger.info(f"Calling LLM with model: {preferred_model}, images: {len(images)}")
+        response = await call_llm(user["email"], sender, message_text or "", preferred_model, images if images else None)
         await send_signal_message(
             sender,
             response,
             quote_timestamp=timestamp,
             quote_author=original_sender,
-            quote_text=message_text
+            quote_text=message_text or "[Image]"
         )
 
 
@@ -881,10 +1016,17 @@ async def poll_signal_messages():
                         if message_text:
                             message_text = message_text.strip()
 
+                        # Extract attachments (images, etc.)
+                        attachments = data_message.get("attachments", [])
+                        if attachments:
+                            logger.info(f"Message contains {len(attachments)} attachment(s): {[a.get('contentType') for a in attachments]}")
+
                         # Extract timestamp for threading
                         timestamp = envelope.get("timestamp")
 
-                        if sender and message_text and sender != SIGNAL_PHONE_NUMBER:
+                        # Process if we have sender AND (text OR attachments)
+                        has_content = message_text or attachments
+                        if sender and has_content and sender != SIGNAL_PHONE_NUMBER:
                             # If sender is a UUID (no + prefix), try to resolve it to phone number
                             if not sender.startswith("+"):
                                 logger.info(f"Received UUID {sender}, attempting to resolve to phone number")
@@ -894,9 +1036,9 @@ async def poll_signal_messages():
                                 else:
                                     logger.warning(f"Could not resolve UUID {sender} to phone, using UUID")
 
-                            logger.info(f"Received message from {sender} (timestamp: {timestamp})")
-                            await process_signal_message(sender, message_text, timestamp)
-                        elif not sender and message_text:
+                            logger.info(f"Received message from {sender} (timestamp: {timestamp}), has_text: {bool(message_text)}, attachments: {len(attachments)}")
+                            await process_signal_message(sender, message_text, timestamp, attachments if attachments else None)
+                        elif not sender and has_content:
                             logger.warning(f"Received message but no sender identified: {json.dumps(envelope)[:200]}")
 
                     except json.JSONDecodeError as e:
