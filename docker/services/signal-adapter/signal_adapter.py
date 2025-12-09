@@ -471,6 +471,15 @@ async def call_llm(user_email: str, sender_id: str, message: str, model: Optiona
             add_to_context(sender_id, "user", context_message, selected_model)
             add_to_context(sender_id, "assistant", assistant_message, selected_model)
 
+            # Track message counts for /usage
+            today = datetime.now().strftime("%Y-%m-%d")
+            month = datetime.now().strftime("%Y-%m")
+            # Daily counter expires after 2 days, monthly after 35 days
+            redis_client.incr(f"signal:messages:{sender_id}:{today}")
+            redis_client.expire(f"signal:messages:{sender_id}:{today}", 172800)  # 2 days
+            redis_client.incr(f"signal:messages:{sender_id}:{month}")
+            redis_client.expire(f"signal:messages:{sender_id}:{month}", 3024000)  # 35 days
+
             return assistant_message
 
         except httpx.HTTPStatusError as e:
@@ -654,22 +663,40 @@ Use `/models` to see all available models"""
         return f"✅ Switched to model: {model_name}"
 
     elif cmd == "usage":
-        # Get usage stats from admin service
+        # Get local usage stats from Redis
+        current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
+
+        # Get message counts (tracked per user)
+        today = datetime.now().strftime("%Y-%m-%d")
+        month = datetime.now().strftime("%Y-%m")
+        messages_today = int(redis_client.get(f"signal:messages:{sender_id}:{today}") or 0)
+        messages_month = int(redis_client.get(f"signal:messages:{sender_id}:{month}") or 0)
+
+        # Get context size for current model
+        context_count = len(get_conversation_context(sender_id, current_model))
+
+        # Get budget info from admin service (may be zeros)
+        budget_info = ""
         url = f"{ADMIN_SERVICE_URL}/user/{user['email']}/stats"
         async with httpx.AsyncClient() as client:
             try:
-                response = await client.get(url, timeout=10.0)
-                response.raise_for_status()
-                stats = response.json()
-
-                return f"""📊 **Usage Statistics**
-
-Budget: ${stats['budget']:.2f}/month
-Current spend: ${stats['current_spend']:.2f}
-Remaining: ${stats['remaining']:.2f}
-Requests: {stats['requests_count']}"""
+                response = await client.get(url, timeout=5.0)
+                if response.status_code == 200:
+                    stats = response.json()
+                    if stats.get('budget', 0) > 0:
+                        budget_info = f"\n\nBudget: ${stats['budget']:.2f}/month\nSpend: ${stats.get('current_spend', 0):.2f}"
             except:
-                return "❌ Could not retrieve usage statistics."
+                pass
+
+        return f"""📊 **Usage Statistics**
+
+Current model: {current_model}
+Context messages: {context_count}
+
+Messages today: {messages_today}
+Messages this month: {messages_month}{budget_info}
+
+For detailed analytics, visit Langfuse dashboard."""
 
     elif cmd == "status":
         current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
