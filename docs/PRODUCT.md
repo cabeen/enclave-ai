@@ -68,31 +68,88 @@ Mac Studio
 ├── Ollama (local LLM inference)
 │   └── Llama 3.1 70B, vision models, etc.
 ├── Docker Stack
-│   ├── Open WebUI (web interface, multi-user)
+│   ├── LibreChat (web interface, multi-user)
 │   ├── LiteLLM (model routing, fallback to cloud)
-│   ├── PostgreSQL (users, conversations)
-│   ├── Redis (sessions, cache)
-│   └── Signal Adapter (mobile interface)
+│   ├── PostgreSQL (LibreChat users, conversations)
+│   ├── MongoDB (LibreChat conversation storage)
+│   ├── Redis (Signal sessions, ephemeral context)
+│   ├── Signal Adapter (mobile interface)
+│   └── Langfuse (unified observability)
 └── Tailscale (secure network access)
 ```
 
+### Web UI: LibreChat (Design Decision)
+
+**Why LibreChat over Open WebUI:**
+
+| Factor | LibreChat | Open WebUI |
+|--------|-----------|------------|
+| License | MIT (fully open) | Custom (branding restrictions) |
+| White-label | ✅ Rebrand freely | ❌ Requires enterprise license |
+| User limit | Unlimited | 50 users without license |
+| LiteLLM integration | Native support | Native support |
+
+Open WebUI changed licensing in April 2025 to require keeping their branding unless under 50 users or paying for enterprise. For a premium HNW service, this is unacceptable - clients expect custom branding, not third-party logos.
+
+LibreChat is MIT-licensed with no plans to change, allowing full customization and white-labeling.
+
+### Two-Channel Strategy
+
+The system provides two distinct interfaces with intentionally different persistence models:
+
+| Channel | Purpose | Persistence | Storage |
+|---------|---------|-------------|---------|
+| **Web (LibreChat)** | Research, documents, deep work | Permanent | MongoDB |
+| **Signal** | Quick queries, sensitive topics, mobile | Ephemeral (24h) | Redis |
+
+**Why separate persistence?**
+
+1. **Privacy feature, not limitation** - Some queries shouldn't live forever. "Find divorce lawyers" or "what are symptoms of X" are better ephemeral.
+
+2. **Matches mental models** - Signal already has disappearing messages. Users expect chat apps to be transient. Web apps feel more like documents.
+
+3. **Architectural simplicity** - No complex sync between Redis ↔ MongoDB. Each platform manages its own state.
+
+4. **Clear user expectations** - "Use Signal for quick private queries, web for work you want to keep."
+
+**The pitch to clients:**
+> "Signal is your private hotline to AI - quick questions that disappear after 24 hours. For research and documents you want to reference later, use the web interface."
+
+**Configurability:** Signal TTL can be adjusted per-client (1 hour to 7 days) based on preference.
+
+### Unified Observability
+
+Despite separate conversation stores, all usage is tracked in Langfuse by user email:
+
+```
+Signal → LiteLLM → Langfuse (user: email)
+Web    → LiteLLM → Langfuse (user: email)
+```
+
+This provides:
+- Unified usage analytics across platforms
+- Cost tracking per user
+- Model usage patterns
+- No conversation content leakage (Langfuse sees metadata, not full messages if configured)
+
 ### Access Methods
 
-| Method | Use Case | How |
-|--------|----------|-----|
-| **Web UI** | Primary desktop/laptop use | Via Tailscale, any browser |
-| **Signal** | Mobile, quick queries | Encrypted messaging app |
-| **API** | Power users, integrations | Tailscale + API key |
+| Method | Use Case | Persistence | How |
+|--------|----------|-------------|-----|
+| **Web UI** | Research, documents, deep work | Permanent | Via Tailscale, any browser |
+| **Signal** | Quick queries, sensitive topics | 24h ephemeral | Encrypted messaging app |
+| **API** | Power users, integrations | N/A | Tailscale + API key |
 
 ## Features
 
 ### Core (MVP)
 - [x] Multi-model chat (local + cloud fallback)
 - [x] Image/vision support
-- [x] Signal mobile interface
-- [x] Conversation history
-- [ ] Web UI (Open WebUI integration)
-- [ ] Multi-user authentication
+- [x] Signal mobile interface (ephemeral)
+- [x] Conversation history (per-model context)
+- [x] Langfuse observability
+- [ ] Web UI (LibreChat integration)
+- [ ] Multi-user authentication (LibreChat)
 - [ ] Tailscale networking
 - [ ] Per-user conversation isolation
 
@@ -189,7 +246,7 @@ Mac Studio
 
 **Why this isn't a significant risk:**
 
-1. **The technology is commodity** - Core components (Open WebUI, LiteLLM, Ollama) are already open source. Our integration adds value, not proprietary technology.
+1. **The technology is commodity** - Core components (LibreChat, LiteLLM, Ollama) are already open source. Our integration adds value, not proprietary technology.
 
 2. **Service is the moat, not code** - Clients pay for setup, support, updates, and expertise. They're paying to *not* deal with the technical complexity.
 
@@ -212,9 +269,11 @@ Mac Studio
 
 ## Next Steps
 
-1. Integrate Open WebUI into stack
-2. Configure multi-user authentication
-3. Document Tailscale setup process
-4. Test on Mac Studio hardware
-5. Create landing page
-6. Identify 3 beta clients
+1. Integrate LibreChat into docker-compose stack
+2. Configure LibreChat → LiteLLM connection
+3. Set up LibreChat multi-user authentication
+4. Configure unified user identity (email) for Langfuse tracking
+5. Document Tailscale setup process
+6. Test full stack on Mac Studio hardware
+7. Create landing page
+8. Identify 3 beta clients
