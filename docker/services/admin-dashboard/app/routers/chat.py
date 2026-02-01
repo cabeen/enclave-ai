@@ -2,7 +2,6 @@
 
 import logging
 import json
-import re
 import gzip
 import io
 from datetime import datetime
@@ -115,7 +114,8 @@ async def send_message(
     request: Request,
     conversation_id: int,
     content: str = Form(...),
-    model: Optional[str] = Form(None)
+    model: Optional[str] = Form(None),
+    search_docs: str = Form("false")
 ):
     """Send a message and get a response."""
     user = await require_auth(request)
@@ -131,13 +131,10 @@ async def send_message(
     if model and model != conversation['model']:
         await chat_service.update_conversation_model(conversation_id, model)
 
-    # Check for /docs command
-    docs_query = None
+    # Search documents if checkbox is checked
     rag_context = None
-    docs_match = re.match(r'^/docs\s+(.+)$', content.strip(), re.IGNORECASE)
-    if docs_match:
-        docs_query = docs_match.group(1)
-        rag_context = await chat_service.query_documents(user['email'], docs_query)
+    if search_docs.lower() == "true":
+        rag_context = await chat_service.query_documents(user['email'], content)
 
     # Save user message
     await chat_service.add_message(conversation_id, "user", content)
@@ -199,6 +196,7 @@ async def stream_message(
     form = await request.form()
     content = form.get("content", "")
     model = form.get("model")
+    search_docs = form.get("search_docs", "false")
 
     # Verify conversation ownership
     conversation = await chat_service.get_conversation(conversation_id, user['email'])
@@ -209,13 +207,10 @@ async def stream_message(
     if model and model != conversation['model']:
         await chat_service.update_conversation_model(conversation_id, model)
 
-    # Check for /docs command
-    docs_query = None
+    # Search documents if checkbox is checked
     rag_context = None
-    docs_match = re.match(r'^/docs\s+(.+)$', content.strip(), re.IGNORECASE)
-    if docs_match:
-        docs_query = docs_match.group(1)
-        rag_context = await chat_service.query_documents(user['email'], docs_query)
+    if str(search_docs).lower() == "true":
+        rag_context = await chat_service.query_documents(user['email'], content)
 
     # Save user message
     await chat_service.add_message(conversation_id, "user", content)

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Chat - Enclave AI{% endblock %}
+{% block title %}Enclave AI - Chat{% endblock %}
 
 {% block head %}
 <!-- Markdown rendering -->
@@ -343,6 +343,32 @@
         margin-top: 0.5rem;
     }
 
+    .model-selector-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+    }
+
+    .model-selector-row .form-select {
+        width: auto;
+        min-width: 200px;
+    }
+
+    .model-selector-row .form-check {
+        margin-bottom: 0;
+    }
+
+    .model-selector-row .form-check-label {
+        font-size: 0.85rem;
+        color: #6c757d;
+        cursor: pointer;
+    }
+
+    .model-selector-row .form-check-input:checked + .form-check-label {
+        color: #0d6efd;
+    }
+
     .model-indicator {
         display: inline-flex;
         align-items: center;
@@ -467,15 +493,6 @@
                     <h5 class="mb-0">New Conversation</h5>
                 {% endif %}
             </div>
-            <select id="model-selector" class="form-select" style="width: auto;">
-                {% for model in models %}
-                    <option value="{{ model }}"
-                        {% if current_conversation and current_conversation.model == model %}selected{% endif %}
-                        {% if not current_conversation and loop.first %}selected{% endif %}>
-                        {{ model }}
-                    </option>
-                {% endfor %}
-            </select>
             {% if current_conversation %}
                 <button class="btn btn-outline-danger btn-sm" onclick="deleteConversation({{ current_conversation.id }})" title="Delete conversation">
                     <i class="bi bi-trash"></i>
@@ -522,9 +539,23 @@
                         <i class="bi bi-send"></i>
                     </button>
                 </form>
-                <div class="chat-hint d-flex justify-content-between align-items-center">
-                    <span>Type <code>/docs &lt;query&gt;</code> to search your documents</span>
+                <div class="model-selector-row">
                     <span id="model-privacy-indicator" class="model-indicator"></span>
+                    <select id="model-selector" class="form-select form-select-sm">
+                        {% for model in models %}
+                            <option value="{{ model }}"
+                                {% if current_conversation and current_conversation.model == model %}selected{% endif %}
+                                {% if not current_conversation and loop.first %}selected{% endif %}>
+                                {{ model }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-check ms-auto">
+                        <input class="form-check-input" type="checkbox" id="search-docs-checkbox">
+                        <label class="form-check-label" for="search-docs-checkbox">
+                            <i class="bi bi-file-earmark-text me-1"></i>Search documents
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
@@ -701,6 +732,7 @@
             const formData = new FormData();
             formData.append('content', content);
             formData.append('model', modelSelector.value);
+            formData.append('search_docs', document.getElementById('search-docs-checkbox').checked);
 
             const response = await fetch(`/chat/${currentConversationId}/message`, {
                 method: 'POST',
