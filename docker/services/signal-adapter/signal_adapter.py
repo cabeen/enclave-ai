@@ -535,8 +535,17 @@ Just send a message to chat with the AI!
                 models = models_data.get("models", [])
                 has_full_access = models_data.get("has_full_access", False)
 
+                # Get current model to highlight it
+                current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
+
                 # Store the full model list in Redis for numbered selection
                 redis_client.setex(f"signal:model_list:{sender_id}", CONTEXT_TTL, json.dumps(models))
+
+                # Helper to format model line with current indicator
+                def format_model(num, model):
+                    if model == current_model:
+                        return f"  {num}. {model} ◀"
+                    return f"  {num}. {model}"
 
                 # Categorize models by type
                 local_models = [(i+1, m) for i, m in enumerate(models) if m.startswith("ollama/")]
@@ -554,37 +563,37 @@ Just send a message to chat with the AI!
                 if local_models:
                     response_text += "**🏠 Local (Private):**\n"
                     for num, model in local_models:
-                        response_text += f"  {num}. {model}\n"
+                        response_text += format_model(num, model) + "\n"
                     response_text += "\n"
 
                 if bedrock_models:
                     response_text += "**☁️ AWS Bedrock (Your Account):**\n"
                     for num, model in bedrock_models:
-                        response_text += f"  {num}. {model}\n"
+                        response_text += format_model(num, model) + "\n"
                     response_text += "\n"
 
                 if anthropic_models:
                     response_text += "**🧠 Anthropic Direct API:**\n"
                     for num, model in anthropic_models:
-                        response_text += f"  {num}. {model}\n"
+                        response_text += format_model(num, model) + "\n"
                     response_text += "\n"
 
                 if openai_models:
                     response_text += "**🤖 OpenAI:**\n"
                     for num, model in openai_models:
-                        response_text += f"  {num}. {model}\n"
+                        response_text += format_model(num, model) + "\n"
                     response_text += "\n"
 
                 if gemini_models:
                     response_text += "**🔮 Google Gemini:**\n"
                     for num, model in gemini_models:
-                        response_text += f"  {num}. {model}\n"
+                        response_text += format_model(num, model) + "\n"
                     response_text += "\n"
 
                 if other_models:
                     response_text += "**🌐 Other:**\n"
                     for num, model in other_models:
-                        response_text += f"  {num}. {model}\n"
+                        response_text += format_model(num, model) + "\n"
                     response_text += "\n"
 
                 response_text += "💡 Use `/model <number>` or `/model <name>` to switch"
@@ -595,10 +604,14 @@ Just send a message to chat with the AI!
                 logger.error(f"Failed to get models: {e}")
                 # Fallback to simple list
                 allowed_models = user.get("allowed_models", [])
+                current_model = redis_client.get(f"signal:model:{sender_id}") or "ollama/llama3.1:8b"
                 if "*" in allowed_models:
-                    return "📋 **Available Models:**\n\nAll models available\n\nUse `/model <name>` to switch"
+                    return f"📋 **Available Models:**\n\nAll models available\nCurrent: {current_model}\n\nUse `/model <name>` to switch"
                 else:
-                    models_list = "\n".join([f"{i+1}. {m}" for i, m in enumerate(allowed_models)])
+                    models_list = "\n".join([
+                        f"{i+1}. {m} ◀" if m == current_model else f"{i+1}. {m}"
+                        for i, m in enumerate(allowed_models)
+                    ])
                     # Store fallback list too
                     redis_client.setex(f"signal:model_list:{sender_id}", CONTEXT_TTL, json.dumps(allowed_models))
                     return f"📋 **Available Models:**\n\n{models_list}\n\nUse `/model <number>` or `/model <name>` to switch"
