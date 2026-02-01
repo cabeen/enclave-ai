@@ -35,7 +35,7 @@
 <style>
     .chat-container {
         display: flex;
-        height: calc(100vh - 3rem);
+        height: 100vh;
         margin: -1.5rem;
     }
 
@@ -295,6 +295,26 @@
         margin-top: 0.5rem;
     }
 
+    .model-indicator {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.2rem 0.5rem;
+        border-radius: 0.25rem;
+        font-size: 0.7rem;
+        font-weight: 500;
+    }
+
+    .model-indicator.local {
+        background: #d1e7dd;
+        color: #0f5132;
+    }
+
+    .model-indicator.cloud {
+        background: #fff3cd;
+        color: #856404;
+    }
+
     .empty-state {
         display: flex;
         flex-direction: column;
@@ -445,8 +465,9 @@
                         <i class="bi bi-send"></i>
                     </button>
                 </form>
-                <div class="chat-hint">
-                    Type <code>/docs &lt;query&gt;</code> to search your documents
+                <div class="chat-hint d-flex justify-content-between align-items-center">
+                    <span>Type <code>/docs &lt;query&gt;</code> to search your documents</span>
+                    <span id="model-privacy-indicator" class="model-indicator"></span>
                 </div>
             </div>
         </div>
@@ -483,6 +504,31 @@
 
     // Initialize markdown on page load
     renderExistingMessages();
+
+    // Model privacy indicator
+    function isLocalModel(modelName) {
+        return modelName.startsWith('ollama/') || modelName.startsWith('local/');
+    }
+
+    function updatePrivacyIndicator() {
+        const indicator = document.getElementById('model-privacy-indicator');
+        const model = modelSelector.value;
+        const isLocal = isLocalModel(model);
+
+        if (isLocal) {
+            indicator.className = 'model-indicator local';
+            indicator.innerHTML = '<i class="bi bi-shield-check"></i> Local model';
+        } else {
+            indicator.className = 'model-indicator cloud';
+            indicator.innerHTML = '<i class="bi bi-cloud-arrow-up"></i> Cloud model';
+        }
+    }
+
+    // Update indicator on model change
+    modelSelector.addEventListener('change', updatePrivacyIndicator);
+
+    // Initialize indicator
+    updatePrivacyIndicator();
 
     // Auto-resize textarea
     messageInput.addEventListener('input', function() {
