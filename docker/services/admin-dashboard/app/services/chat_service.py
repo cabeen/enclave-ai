@@ -229,14 +229,60 @@ async def query_documents(user_email: str, query: str, top_k: int = 5) -> Option
             return None
 
 
-async def generate_title_from_message(first_message: str) -> str:
-    """Generate a short title from the first message content."""
-    # Simple approach: take first 50 chars and clean up
-    title = first_message.strip()
+async def generate_title_from_message(
+    user_email: str,
+    model: str,
+    first_message: str,
+    assistant_response: Optional[str] = None
+) -> str:
+    """Generate a concise title summarizing the conversation using the LLM."""
+
+    # Build a prompt to generate a title
+    prompt_content = f"User: {first_message[:500]}"
+    if assistant_response:
+        prompt_content += f"\n\nAssistant: {assistant_response[:500]}"
+
+    messages = [
+        {
+            "role": "system",
+            "content": "Generate a very short title (3-6 words) that summarizes this conversation. Return ONLY the title, no quotes or punctuation at the end."
+        },
+        {
+            "role": "user",
+            "content": prompt_content
+        }
+    ]
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{ADMIN_SERVICE_URL}/chat",
+                json={
+                    "model": model,
+                    "messages": messages
+                },
+                headers={
+                    "X-User-Email": user_email,
+                    "Content-Type": "application/json"
+                },
+                timeout=30.0
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                choices = data.get("choices", [])
+                if choices:
+                    title = choices[0].get("message", {}).get("content", "").strip()
+                    # Clean up the title
+                    title = title.strip('"\'').strip()
+                    if title and len(title) <= 60:
+                        return title
+    except Exception as e:
+        logger.error(f"Error generating title: {e}")
+
+    # Fallback: simple truncation
+    title = first_message.strip().replace("\n", " ")
     if len(title) > 50:
         title = title[:47] + "..."
-
-    # Remove newlines
-    title = title.replace("\n", " ").strip()
 
     return title if title else "New Conversation"

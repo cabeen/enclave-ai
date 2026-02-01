@@ -168,7 +168,9 @@ async def send_message(
 
     # Update conversation title if this is the first message
     if len(messages) <= 1:
-        title = await chat_service.generate_title_from_message(content)
+        title = await chat_service.generate_title_from_message(
+            user['email'], use_model, content, assistant_content
+        )
         await chat_service.update_conversation_title(conversation_id, title)
 
     # Return the new messages as HTML partial
@@ -275,7 +277,9 @@ async def stream_message(
 
         # Update title if first exchange
         if len(messages) <= 1:
-            title = await chat_service.generate_title_from_message(content)
+            title = await chat_service.generate_title_from_message(
+                user['email'], use_model, content, full_response
+            )
             await chat_service.update_conversation_title(conversation_id, title)
 
         yield f"data: {json.dumps({'done': True})}\n\n"
