@@ -1,2 +1,174 @@
 /* Custom styles for Enclave AI Admin Dashboard */
 /* Most styling is handled by Bootstrap 5 - this file is for overrides */
+
+/* ============================================
+   RESPONSIVE UTILITIES
+   ============================================ */
+
+/* Typography scaling for mobile */
+@media (max-width: 767.98px) {
+    h1 { font-size: 1.75rem; }
+    h2 { font-size: 1.5rem; }
+    h3 { font-size: 1.25rem; }
+    h4 { font-size: 1.1rem; }
+
+    /* Reduce card padding on mobile */
+    .card-body {
+        padding: 0.875rem;
+    }
+
+    /* Smaller buttons on mobile */
+    .btn {
+        padding: 0.375rem 0.75rem;
+        font-size: 0.875rem;
+    }
+
+    /* Table responsiveness */
+    .table {
+        font-size: 0.85rem;
+    }
+    .table th,
+    .table td {
+        padding: 0.5rem 0.375rem;
+    }
+
+    /* Page headers */
+    .d-flex.justify-content-between.align-items-center.mb-4 {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 0.5rem;
+    }
+
+    /* Stat cards - tighter on mobile */
+    .card h3 {
+        font-size: 1.5rem;
+    }
+    .card h6 {
+        font-size: 0.75rem;
+    }
+
+    /* Icon containers in stat cards */
+    .bg-primary.bg-opacity-10.p-3,
+    .bg-success.bg-opacity-10.p-3,
+    .bg-warning.bg-opacity-10.p-3,
+    .bg-info.bg-opacity-10.p-3,
+    .bg-danger.bg-opacity-10.p-3 {
+        padding: 0.5rem !important;
+    }
+    .bg-primary.bg-opacity-10 .fs-4,
+    .bg-success.bg-opacity-10 .fs-4,
+    .bg-warning.bg-opacity-10 .fs-4,
+    .bg-info.bg-opacity-10 .fs-4,
+    .bg-danger.bg-opacity-10 .fs-4 {
+        font-size: 1rem !important;
+    }
+}
+
+/* Tighter spacing at very small screens */
+@media (max-width: 575.98px) {
+    /* Even smaller stat cards */
+    .card h3 {
+        font-size: 1.25rem;
+    }
+
+    /* Stack form elements */
+    .input-group {
+        flex-wrap: wrap;
+    }
+
+    /* Modal sizing */
+    .modal-dialog {
+        margin: 0.5rem;
+    }
+
+    /* Table cells - allow wrapping */
+    .table td {
+        word-break: break-word;
+    }
+
+    /* Hide less important table columns on very small screens */
+    .table .d-none-xs {
+        display: none !important;
+    }
+}
+
+/* ============================================
+   DOCUMENTS PAGE RESPONSIVE
+   ============================================ */
+@media (max-width: 767.98px) {
+    /* Document cards in grid */
+    .documents-grid .col-md-4 {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    /* Upload area */
+    .upload-area {
+        padding: 1.5rem;
+    }
+}
+
+/* ============================================
+   SETTINGS PAGE RESPONSIVE
+   ============================================ */
+@media (max-width: 767.98px) {
+    /* Form layouts */
+    .settings-form .row {
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    /* Settings sections */
+    .settings-section {
+        padding: 1rem;
+    }
+}
+
+/* ============================================
+   LOGS PAGE RESPONSIVE
+   ============================================ */
+@media (max-width: 767.98px) {
+    /* Log entries */
+    .log-entry {
+        font-size: 0.75rem;
+        padding: 0.5rem;
+    }
+
+    /* Pre/code blocks */
+    pre {
+        font-size: 0.75rem;
+        padding: 0.75rem;
+    }
+}
+
+/* ============================================
+   ACTIVITY PAGE RESPONSIVE
+   ============================================ */
+@media (max-width: 767.98px) {
+    /* Activity timeline */
+    .activity-item {
+        padding: 0.75rem;
+    }
+
+    /* Badge sizing */
+    .badge {
+        font-size: 0.7rem;
+        padding: 0.25rem 0.5rem;
+    }
+}
+
+/* ============================================
+   USERS PAGE RESPONSIVE
+   ============================================ */
+@media (max-width: 767.98px) {
+    /* User action buttons */
+    .user-actions .btn {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.75rem;
+    }
+
+    /* User form */
+    .user-form .form-label {
+        font-size: 0.875rem;
+    }
+}

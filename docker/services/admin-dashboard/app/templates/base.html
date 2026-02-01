@@ -14,12 +14,14 @@
         }
         body {
             min-height: 100vh;
+            min-height: 100dvh; /* Dynamic viewport height for mobile */
         }
         .sidebar {
             position: fixed;
             top: 0;
             left: 0;
             height: 100vh;
+            height: 100dvh; /* Dynamic viewport height for mobile */
             width: var(--sidebar-width);
             background: #212529;
             padding-top: 0.5rem;
@@ -57,6 +59,7 @@
             margin-left: var(--sidebar-width);
             padding: 1.5rem;
             min-height: 100vh;
+            min-height: 100dvh; /* Dynamic viewport height for mobile */
             background: #e9ecef;
         }
         .sidebar-brand {
@@ -186,78 +189,180 @@
         .htmx-request .htmx-indicator {
             display: inline-block;
         }
+
+        /* Mobile top bar */
+        .mobile-topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 56px;
+            background: #212529;
+            z-index: 1060; /* Above sidebar and backdrop */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 1rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .mobile-nav-toggle {
+            position: absolute;
+            left: 1rem;
+            background: none;
+            border: none;
+            padding: 0.5rem;
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .mobile-nav-toggle:hover {
+            color: rgba(255, 255, 255, 0.8);
+        }
+        .mobile-topbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .mobile-topbar-brand img {
+            height: 32px;
+        }
+        .mobile-topbar-brand span {
+            color: #fff;
+            font-weight: 500;
+            font-size: 1.1rem;
+        }
+
+        /* Override Bootstrap offcanvas styles for sidebar */
+        .sidebar.offcanvas-md {
+            background: #212529 !important;
+            border-right: none !important;
+            z-index: 1055 !important; /* Above the backdrop (1050) */
+        }
+        .sidebar.offcanvas-md .offcanvas-header {
+            background: #212529;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .sidebar.offcanvas-md .offcanvas-body {
+            background: #212529;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+        /* Ensure backdrop doesn't cover sidebar */
+        .offcanvas-backdrop {
+            z-index: 1045 !important;
+        }
+
+        /* Mobile responsive styles */
+        @media (max-width: 767.98px) {
+            .main-content {
+                margin-left: 0 !important;
+                padding-top: calc(56px + 1rem); /* Space for mobile top bar + breathing room */
+            }
+            .sidebar-brand img {
+                height: 100px !important;
+            }
+            /* Ensure sidebar keeps dark background on mobile */
+            .sidebar {
+                background: #212529 !important;
+                width: var(--sidebar-width) !important;
+            }
+        }
     </style>
     {% block head %}{% endblock %}
 </head>
 <body>
     {% if user %}
-    <nav class="sidebar d-flex flex-column">
-        <div class="sidebar-brand text-center">
-            <img src="/static/images/logo-alpha.png" alt="Enclave AI" style="height: 150px; margin-bottom: 0.25rem;">
-            <div style="color: #fff; font-weight: 500; font-size: 1.5rem;">Enclave AI</div>
+    <!-- Mobile top bar -->
+    <div class="mobile-topbar d-md-none">
+        <button class="mobile-nav-toggle" type="button"
+                data-bs-toggle="offcanvas" data-bs-target="#mainSidebar"
+                aria-controls="mainSidebar">
+            <i class="bi bi-list"></i>
+        </button>
+        <div class="mobile-topbar-brand">
+            <img src="/static/images/logo-alpha.png" alt="Enclave AI">
+            <span>Enclave AI</span>
         </div>
-        <ul class="nav flex-column">
-            <li class="nav-item">
-                <a class="nav-link {% if '/chat' in request.url.path %}active{% endif %}" href="/chat">
-                    <i class="bi bi-chat-dots"></i> Chat
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if '/documents' in request.url.path %}active{% endif %}" href="/documents">
-                    <i class="bi bi-file-earmark-text"></i> Documents
-                </a>
-            </li>
+    </div>
 
-            <li class="nav-section-label">Admin</li>
+    <!-- Sidebar with offcanvas support for mobile -->
+    <nav class="sidebar offcanvas-md offcanvas-start" id="mainSidebar" tabindex="-1">
+        <!-- Offcanvas header (mobile only) -->
+        <div class="offcanvas-header d-md-none py-2">
+            <span class="offcanvas-title text-white fw-bold">Enclave AI</span>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
 
-            <li class="nav-item">
-                <a class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}" href="/dashboard">
-                    <i class="bi bi-speedometer2"></i> Dashboard
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if '/users' in request.url.path %}active{% endif %}" href="/users">
-                    <i class="bi bi-people"></i> Users
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if request.url.path == '/system' %}active{% endif %}" href="/system">
-                    <i class="bi bi-gear"></i> Status
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if request.url.path == '/activity' %}active{% endif %}" href="/activity">
-                    <i class="bi bi-activity"></i> Activity
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {% if '/logs' in request.url.path %}active{% endif %}" href="/logs">
-                    <i class="bi bi-terminal"></i> Logs
-                </a>
-            </li>
-        </ul>
-        <div class="account-section mt-auto" style="position: relative;">
-            <div class="account-dropdown" id="account-dropdown">
-                <div class="account-dropdown-header">{{ user.email }}</div>
-                <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#aboutModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
-                    <i class="bi bi-info-circle"></i> About
-                </a>
-                <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#helpModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
-                    <i class="bi bi-question-circle"></i> Help
-                </a>
-                <a href="/settings" class="account-dropdown-item">
-                    <i class="bi bi-gear"></i> Settings
-                </a>
-                <div class="account-dropdown-divider"></div>
-                <a href="/logout" class="account-dropdown-item">
-                    <i class="bi bi-box-arrow-right"></i> Log out
-                </a>
+        <div class="offcanvas-body d-flex flex-column p-0">
+            <div class="sidebar-brand text-center d-none d-md-block">
+                <img src="/static/images/logo-alpha.png" alt="Enclave AI" style="height: 150px; margin-bottom: 0.25rem;">
+                <div style="color: #fff; font-weight: 500; font-size: 1.5rem;">Enclave AI</div>
             </div>
-            <button class="account-btn" onclick="toggleAccountDropdown()" type="button">
-                <div class="account-avatar">{{ user.email[0]|upper }}</div>
-                <span class="account-name">{{ user.email.split('@')[0] }}</span>
-                <i class="bi bi-chevron-expand account-chevron"></i>
-            </button>
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if '/chat' in request.url.path %}active{% endif %}" href="/chat">
+                        <i class="bi bi-chat-dots"></i> Chat
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if '/documents' in request.url.path %}active{% endif %}" href="/documents">
+                        <i class="bi bi-file-earmark-text"></i> Documents
+                    </a>
+                </li>
+
+                <li class="nav-section-label">Admin</li>
+
+                <li class="nav-item">
+                    <a class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}" href="/dashboard">
+                        <i class="bi bi-speedometer2"></i> Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if '/users' in request.url.path %}active{% endif %}" href="/users">
+                        <i class="bi bi-people"></i> Users
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.url.path == '/system' %}active{% endif %}" href="/system">
+                        <i class="bi bi-gear"></i> Status
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.url.path == '/activity' %}active{% endif %}" href="/activity">
+                        <i class="bi bi-activity"></i> Activity
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if '/logs' in request.url.path %}active{% endif %}" href="/logs">
+                        <i class="bi bi-terminal"></i> Logs
+                    </a>
+                </li>
+            </ul>
+            <div class="account-section mt-auto" style="position: relative;">
+                <div class="account-dropdown" id="account-dropdown">
+                    <div class="account-dropdown-header">{{ user.email }}</div>
+                    <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#aboutModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
+                        <i class="bi bi-info-circle"></i> About
+                    </a>
+                    <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#helpModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
+                        <i class="bi bi-question-circle"></i> Help
+                    </a>
+                    <a href="/settings" class="account-dropdown-item">
+                        <i class="bi bi-gear"></i> Settings
+                    </a>
+                    <div class="account-dropdown-divider"></div>
+                    <a href="/logout" class="account-dropdown-item">
+                        <i class="bi bi-box-arrow-right"></i> Log out
+                    </a>
+                </div>
+                <button class="account-btn" onclick="toggleAccountDropdown()" type="button">
+                    <div class="account-avatar">{{ user.email[0]|upper }}</div>
+                    <span class="account-name">{{ user.email.split('@')[0] }}</span>
+                    <i class="bi bi-chevron-expand account-chevron"></i>
+                </button>
+            </div>
         </div>
     </nav>
     {% endif %}
