@@ -104,6 +104,66 @@
 
         <div class="card mb-3">
             <div class="card-header">
+                <h5 class="mb-0">Usage Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Total Requests</label>
+                        <div><strong>{{ usage_stats.total_requests }}</strong></div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Total Tokens</label>
+                        <div><strong>{{ "{:,}".format(usage_stats.total_tokens) }}</strong></div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Budget Resets</label>
+                        <div>
+                            {% if usage_stats.budget_reset_at %}
+                            {{ usage_stats.budget_reset_at[:10] }}
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">First Request</label>
+                        <div>
+                            {% if usage_stats.first_request_at %}
+                            {{ usage_stats.first_request_at[:19] | replace('T', ' ') }}
+                            {% else %}
+                            <span class="text-muted">Never</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Last Request</label>
+                        <div>
+                            {% if usage_stats.last_request_at %}
+                            {{ usage_stats.last_request_at[:19] | replace('T', ' ') }}
+                            {% else %}
+                            <span class="text-muted">Never</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% if usage_stats.models_used %}
+                    <div class="col-12">
+                        <label class="text-muted small">Models Used</label>
+                        <div class="mt-1">
+                            {% for model, stats in usage_stats.models_used.items() %}
+                            <span class="badge bg-info me-1 mb-1" title="{{ stats.tokens }} tokens">
+                                {{ model }} ({{ stats.requests }})
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">
                 <h5 class="mb-0">Permissions</h5>
             </div>
             <div class="card-body">

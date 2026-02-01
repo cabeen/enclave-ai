@@ -89,16 +89,24 @@
         <!-- Message Stats -->
         <div class="card mb-3">
             <div class="card-header">
-                <h5 class="mb-0">Message Statistics</h5>
+                <h5 class="mb-0">Usage Statistics</h5>
             </div>
             <div class="card-body">
                 <div class="d-flex justify-content-between mb-2">
-                    <span>Today</span>
+                    <span>Requests Today</span>
                     <strong>{{ message_stats.today }}</strong>
                 </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Total Requests</span>
+                    <strong>{{ "{:,}".format(message_stats.total) }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Total Tokens</span>
+                    <strong>{{ "{:,}".format(message_stats.total_tokens) }}</strong>
+                </div>
                 <div class="d-flex justify-content-between">
-                    <span>Total</span>
-                    <strong>{{ message_stats.total }}</strong>
+                    <span>Total Spend</span>
+                    <strong>${{ "%.2f"|format(message_stats.total_spend) }}</strong>
                 </div>
             </div>
         </div>

@@ -10,7 +10,7 @@ from ..services.user_service import (
     get_all_users, get_user_by_email, create_user, update_user, delete_user,
     generate_registration_password, reset_registration_password
 )
-from ..services.litellm_service import create_litellm_key, delete_litellm_key, get_user_spend
+from ..services.litellm_service import create_litellm_key, delete_litellm_key, get_user_spend, get_user_usage_stats
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -119,13 +119,15 @@ async def view_user(request: Request, email: str, created: bool = False):
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Get current spend
-    target_user['current_spend'] = await get_user_spend(target_user['litellm_key'])
+    # Get usage stats from LiteLLM
+    usage_stats = await get_user_usage_stats(target_user['litellm_key'])
+    target_user['current_spend'] = usage_stats.get('total_spend', 0.0)
 
     return templates.TemplateResponse("users/view.html", {
         "request": request,
         "user": user,
         "target_user": target_user,
+        "usage_stats": usage_stats,
         "created": created
     })
 

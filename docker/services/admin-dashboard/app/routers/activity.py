@@ -3,6 +3,8 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 import redis.asyncio as redis
+import httpx
+from datetime import datetime, timezone
 
 from ..auth import require_auth
 from ..database import get_pool
@@ -43,31 +45,47 @@ async def get_signal_registrations(limit: int = 10) -> list:
 
 
 async def get_message_stats() -> dict:
-    """Get message count statistics from Redis."""
+    """Get message count statistics from LiteLLM spend logs."""
+    stats = {
+        "today": 0,
+        "total": 0,
+        "total_tokens": 0,
+        "total_spend": 0.0
+    }
+
     try:
-        r = redis.Redis(
-            host=config.REDIS_HOST,
-            port=config.REDIS_PORT,
-            password=config.REDIS_PASSWORD or None,
-            decode_responses=True
-        )
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            headers = {"Authorization": f"Bearer {config.LITELLM_MASTER_KEY}"}
 
-        # Get daily message counts
-        # Signal adapter may store stats as signal:stats:messages:{date}
-        today_key = "signal:stats:messages:today"
-        today_count = await r.get(today_key) or 0
+            # Get all spend logs (up to a reasonable limit)
+            response = await client.get(
+                f"{config.LITELLM_URL}/spend/logs",
+                headers=headers,
+                params={"limit": 10000}
+            )
 
-        total_key = "signal:stats:messages:total"
-        total_count = await r.get(total_key) or 0
+            if response.status_code == 200:
+                logs = response.json()
 
-        await r.close()
+                if isinstance(logs, list):
+                    stats["total"] = len(logs)
 
-        return {
-            "today": int(today_count),
-            "total": int(total_count)
-        }
+                    # Get today's date in UTC
+                    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+                    for log in logs:
+                        stats["total_tokens"] += log.get("total_tokens", 0)
+                        stats["total_spend"] += log.get("spend", 0.0)
+
+                        # Check if this request was today
+                        start_time = log.get("startTime", "")
+                        if start_time.startswith(today):
+                            stats["today"] += 1
+
     except Exception:
-        return {"today": 0, "total": 0}
+        pass
+
+    return stats
 
 
 @router.get("", response_class=HTMLResponse)

@@ -168,3 +168,69 @@ async def get_key_info(key: str) -> Optional[dict]:
         logger.debug(f"Error getting key info: {e}")
 
     return None
+
+
+async def get_user_usage_stats(key: str) -> dict:
+    """Get usage statistics for a user from LiteLLM spend logs."""
+    stats = {
+        "total_requests": 0,
+        "total_tokens": 0,
+        "total_spend": 0.0,
+        "last_request_at": None,
+        "first_request_at": None,
+        "models_used": {},
+        "budget_reset_at": None,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            headers = {"Authorization": f"Bearer {config.LITELLM_MASTER_KEY}"}
+
+            # Get key info for budget reset date
+            key_response = await client.get(
+                f"{config.LITELLM_URL}/key/info",
+                headers=headers,
+                params={"key": key}
+            )
+
+            if key_response.status_code == 200:
+                key_data = key_response.json().get("info", {})
+                stats["total_spend"] = key_data.get("spend", 0.0)
+                stats["budget_reset_at"] = key_data.get("budget_reset_at")
+
+            # Get spend logs for detailed stats
+            logs_response = await client.get(
+                f"{config.LITELLM_URL}/spend/logs",
+                headers=headers,
+                params={"api_key": key, "limit": 1000}
+            )
+
+            if logs_response.status_code == 200:
+                logs = logs_response.json()
+
+                if isinstance(logs, list) and logs:
+                    stats["total_requests"] = len(logs)
+
+                    for log in logs:
+                        # Token counts
+                        stats["total_tokens"] += log.get("total_tokens", 0)
+
+                        # Track models used
+                        model = log.get("model", "unknown")
+                        if model not in stats["models_used"]:
+                            stats["models_used"][model] = {"requests": 0, "tokens": 0}
+                        stats["models_used"][model]["requests"] += 1
+                        stats["models_used"][model]["tokens"] += log.get("total_tokens", 0)
+
+                        # Track first and last request times
+                        start_time = log.get("startTime")
+                        if start_time:
+                            if stats["last_request_at"] is None or start_time > stats["last_request_at"]:
+                                stats["last_request_at"] = start_time
+                            if stats["first_request_at"] is None or start_time < stats["first_request_at"]:
+                                stats["first_request_at"] = start_time
+
+    except Exception as e:
+        logger.error(f"Error getting user usage stats: {e}")
+
+    return stats
