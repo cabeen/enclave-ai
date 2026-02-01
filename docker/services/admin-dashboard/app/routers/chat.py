@@ -20,6 +20,17 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
+# Patterns that indicate embedding models (not suitable for chat)
+EMBEDDING_MODEL_PATTERNS = ['embed', 'embedding', 'nomic-embed']
+
+
+def filter_chat_models(models: list) -> list:
+    """Filter out embedding models from the model list."""
+    return [
+        m for m in models
+        if not any(pattern in m.lower() for pattern in EMBEDDING_MODEL_PATTERNS)
+    ]
+
 
 @router.get("", response_class=HTMLResponse)
 async def chat_page(request: Request):
@@ -30,7 +41,7 @@ async def chat_page(request: Request):
     # Get user's conversations
     conversations = await chat_service.get_user_conversations(user['email'])
 
-    # Get available models for the user
+    # Get available models for the user (excluding embedding models)
     models = []
     try:
         async with httpx.AsyncClient() as client:
@@ -40,7 +51,7 @@ async def chat_page(request: Request):
             )
             if response.status_code == 200:
                 data = response.json()
-                models = data.get("models", [])
+                models = filter_chat_models(data.get("models", []))
     except Exception as e:
         logger.error(f"Error fetching models: {e}")
         models = ["anthropic/claude-sonnet-4-20250514"]  # Fallback
@@ -72,7 +83,7 @@ async def chat_conversation(request: Request, conversation_id: int):
     # Get messages for this conversation
     messages = await chat_service.get_conversation_messages(conversation_id, user['email'])
 
-    # Get available models for the user
+    # Get available models for the user (excluding embedding models)
     models = []
     try:
         async with httpx.AsyncClient() as client:
@@ -82,7 +93,7 @@ async def chat_conversation(request: Request, conversation_id: int):
             )
             if response.status_code == 200:
                 data = response.json()
-                models = data.get("models", [])
+                models = filter_chat_models(data.get("models", []))
     except Exception as e:
         logger.error(f"Error fetching models: {e}")
         models = ["anthropic/claude-sonnet-4-20250514"]
