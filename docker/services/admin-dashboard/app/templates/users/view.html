@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}{{ target_user.email }} - Enclave AI Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="/users" class="text-muted text-decoration-none">
+            <i class="bi bi-arrow-left me-1"></i> Back to Users
+        </a>
+        <h2 class="mt-2 mb-0">{{ target_user.email }}</h2>
+    </div>
+    <div>
+        <a href="/users/{{ target_user.email }}/edit" class="btn btn-outline-primary">
+            <i class="bi bi-pencil me-1"></i> Edit
+        </a>
+    </div>
+</div>
+
+{% if created %}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    <strong>User created successfully!</strong> Share the registration password with the user.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+{% if request.query_params.get('password_reset') %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+    <strong>Registration password reset!</strong> The new password is shown below.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- User Details -->
+    <div class="col-md-8">
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">User Details</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Email</label>
+                        <div><strong>{{ target_user.email }}</strong></div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Role</label>
+                        <div>
+                            {% if target_user.role == 'admin' %}
+                            <span class="badge bg-warning text-dark">{{ target_user.role }}</span>
+                            {% elif target_user.role == 'standard' %}
+                            <span class="badge bg-primary">{{ target_user.role }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ target_user.role }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Status</label>
+                        <div>
+                            {% if target_user.is_active %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-danger">Disabled</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="text-muted small">Created</label>
+                        <div>{{ target_user.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">Budget & Limits</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Monthly Budget</label>
+                        <div><strong>${{ "%.2f"|format(target_user.monthly_budget) }}</strong></div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Current Spend</label>
+                        <div>
+                            {% if target_user.current_spend is not none %}
+                            <strong>${{ "%.2f"|format(target_user.current_spend) }}</strong>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Rate Limits</label>
+                        <div>{{ target_user.messages_per_hour }}/hr, {{ target_user.messages_per_day }}/day</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">Permissions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Privacy Mode</label>
+                        <div><strong>{{ target_user.privacy_mode }}</strong></div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Cloud Allowed</label>
+                        <div>
+                            {% if target_user.cloud_allowed %}
+                            <i class="bi bi-check-circle text-success"></i> Yes
+                            {% else %}
+                            <i class="bi bi-x-circle text-danger"></i> No
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">Signal Enabled</label>
+                        <div>
+                            {% if target_user.signal_enabled %}
+                            <i class="bi bi-check-circle text-success"></i> Yes
+                            {% else %}
+                            <i class="bi bi-x-circle text-danger"></i> No
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="text-muted small">Allowed Models</label>
+                        <div>
+                            {% for model in target_user.allowed_models %}
+                            <span class="badge bg-secondary me-1">{{ model }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">API Key</h5>
+            </div>
+            <div class="card-body">
+                <div class="input-group">
+                    <input type="text" class="form-control font-monospace" value="{{ target_user.litellm_key }}" readonly id="apiKey">
+                    <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('apiKey')">
+                        <i class="bi bi-clipboard"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="col-md-4">
+        <!-- Registration Password -->
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Signal Registration</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="text-muted small">Registration Password</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control font-monospace" value="{{ target_user.registration_password }}" readonly id="regPassword">
+                        <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('regPassword')">
+                            <i class="bi bi-clipboard"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="text-muted small">Password Status</label>
+                    <div>
+                        {% if target_user.registration_password_used %}
+                        <span class="badge bg-secondary">Used</span>
+                        {% else %}
+                        <span class="badge bg-success">Available</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <form method="post" action="/users/{{ target_user.email }}/reset-password">
+                    <button type="submit" class="btn btn-outline-warning btn-sm w-100">
+                        <i class="bi bi-arrow-clockwise me-1"></i> Reset Password
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <form method="post" action="/users/{{ target_user.email }}/toggle-active">
+                        <button type="submit" class="btn {% if target_user.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %} w-100">
+                            {% if target_user.is_active %}
+                            <i class="bi bi-pause-circle me-1"></i> Disable User
+                            {% else %}
+                            <i class="bi bi-play-circle me-1"></i> Enable User
+                            {% endif %}
+                        </button>
+                    </form>
+                    <form method="post" action="/users/{{ target_user.email }}/delete" onsubmit="return confirm('Are you sure you want to delete this user? This cannot be undone.')">
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="bi bi-trash me-1"></i> Delete User
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyToClipboard(elementId) {
+    const el = document.getElementById(elementId);
+    el.select();
+    document.execCommand('copy');
+
+    // Show feedback
+    const btn = el.nextElementSibling;
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-check"></i>';
+    setTimeout(() => { btn.innerHTML = originalHtml; }, 1500);
+}
+</script>
+{% endblock %}

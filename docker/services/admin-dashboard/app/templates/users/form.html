@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}{% if edit_user %}Edit{% else %}Create{% endif %} User - Enclave AI Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="/users" class="text-muted text-decoration-none">
+            <i class="bi bi-arrow-left me-1"></i> Back to Users
+        </a>
+        <h2 class="mt-2 mb-0">{% if edit_user %}Edit User{% else %}Create New User{% endif %}</h2>
+    </div>
+</div>
+
+{% if request.query_params.get('error') %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    {{ request.query_params.get('error') }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-body">
+        <form method="post" action="{{ form_action }}">
+            <div class="row">
+                <!-- Basic Info -->
+                <div class="col-md-6">
+                    <h5 class="mb-3">Basic Information</h5>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email *</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                               value="{{ edit_user.email if edit_user else '' }}"
+                               {% if edit_user %}readonly{% endif %} required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Role *</label>
+                        <select class="form-select" id="role" name="role" required>
+                            <option value="standard" {% if edit_user and edit_user.role == 'standard' %}selected{% endif %}>Standard</option>
+                            <option value="admin" {% if edit_user and edit_user.role == 'admin' %}selected{% endif %}>Admin</option>
+                            <option value="restricted" {% if edit_user and edit_user.role == 'restricted' %}selected{% endif %}>Restricted</option>
+                        </select>
+                        <small class="text-muted">Admin: full access | Standard: normal user | Restricted: limited models</small>
+                    </div>
+
+                    {% if edit_user %}
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="is_active" name="is_active"
+                                   {% if edit_user.is_active %}checked{% endif %} value="true">
+                            <label class="form-check-label" for="is_active">
+                                Account Active
+                            </label>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Budget & Limits -->
+                <div class="col-md-6">
+                    <h5 class="mb-3">Budget & Limits</h5>
+
+                    <div class="mb-3">
+                        <label for="monthly_budget" class="form-label">Monthly Budget ($)</label>
+                        <input type="number" class="form-control" id="monthly_budget" name="monthly_budget"
+                               value="{{ edit_user.monthly_budget if edit_user else 100.00 }}"
+                               step="0.01" min="0">
+                    </div>
+
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="messages_per_hour" class="form-label">Messages/Hour</label>
+                            <input type="number" class="form-control" id="messages_per_hour" name="messages_per_hour"
+                                   value="{{ edit_user.messages_per_hour if edit_user else 20 }}"
+                                   min="1">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="messages_per_day" class="form-label">Messages/Day</label>
+                            <input type="number" class="form-control" id="messages_per_day" name="messages_per_day"
+                                   value="{{ edit_user.messages_per_day if edit_user else 200 }}"
+                                   min="1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="my-4">
+
+            <div class="row">
+                <!-- Privacy & Access -->
+                <div class="col-md-6">
+                    <h5 class="mb-3">Privacy & Access</h5>
+
+                    <div class="mb-3">
+                        <label for="privacy_mode" class="form-label">Privacy Mode</label>
+                        <select class="form-select" id="privacy_mode" name="privacy_mode">
+                            <option value="balanced" {% if edit_user and edit_user.privacy_mode == 'balanced' %}selected{% endif %}>Balanced</option>
+                            <option value="strict" {% if edit_user and edit_user.privacy_mode == 'strict' %}selected{% endif %}>Strict (Local Only)</option>
+                            <option value="flexible" {% if edit_user and edit_user.privacy_mode == 'flexible' %}selected{% endif %}>Flexible</option>
+                        </select>
+                        <small class="text-muted">Strict: only local models | Balanced: prefer local | Flexible: any model</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="cloud_allowed" name="cloud_allowed"
+                                   {% if not edit_user or edit_user.cloud_allowed %}checked{% endif %} value="true">
+                            <label class="form-check-label" for="cloud_allowed">
+                                Allow Cloud Models
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="signal_enabled" name="signal_enabled"
+                                   {% if not edit_user or edit_user.signal_enabled %}checked{% endif %} value="true">
+                            <label class="form-check-label" for="signal_enabled">
+                                Signal Access Enabled
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Models & Dashboard -->
+                <div class="col-md-6">
+                    <h5 class="mb-3">Models & Dashboard</h5>
+
+                    <div class="mb-3">
+                        <label for="allowed_models" class="form-label">Allowed Models</label>
+                        <input type="text" class="form-control" id="allowed_models" name="allowed_models"
+                               value="{{ edit_user.allowed_models | join(', ') if edit_user else '*' }}">
+                        <small class="text-muted">Comma-separated list. Use * for all models.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="admin_password" class="form-label">Dashboard Password</label>
+                        <input type="password" class="form-control" id="admin_password" name="admin_password"
+                               placeholder="{% if edit_user %}Leave blank to keep current{% else %}Optional - for dashboard access{% endif %}">
+                        <small class="text-muted">Set a password to allow this user to access the admin dashboard.</small>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="my-4">
+
+            <div class="d-flex justify-content-between">
+                <a href="/users" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg me-1"></i>
+                    {% if edit_user %}Save Changes{% else %}Create User{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

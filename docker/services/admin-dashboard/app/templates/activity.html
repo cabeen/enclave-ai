@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Activity - Enclave AI Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Activity Feed</h2>
+</div>
+
+<div class="row">
+    <!-- Main Activity Log -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Admin Activity Log</h5>
+            </div>
+            <div class="card-body">
+                {% if activities %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Actor</th>
+                                <th>Action</th>
+                                <th>Target</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for activity in activities %}
+                            <tr>
+                                <td class="text-muted small">{{ activity.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td>{{ activity.actor_email or 'System' }}</td>
+                                <td>
+                                    {% if activity.action == 'create_user' %}
+                                    <span class="badge bg-success">{{ activity.action }}</span>
+                                    {% elif activity.action == 'delete_user' %}
+                                    <span class="badge bg-danger">{{ activity.action }}</span>
+                                    {% elif activity.action == 'login' %}
+                                    <span class="badge bg-primary">{{ activity.action }}</span>
+                                    {% elif activity.action == 'logout' %}
+                                    <span class="badge bg-secondary">{{ activity.action }}</span>
+                                    {% else %}
+                                    <span class="badge bg-info">{{ activity.action }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ activity.target_email or '-' }}</td>
+                                <td class="small text-muted">
+                                    {% if activity.details %}
+                                    <code>{{ activity.details }}</code>
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                {% if total_pages > 1 %}
+                <nav class="mt-3">
+                    <ul class="pagination justify-content-center mb-0">
+                        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                            <a class="page-link" href="/activity?page={{ page - 1 }}">Previous</a>
+                        </li>
+                        {% for p in range(1, total_pages + 1) %}
+                        <li class="page-item {% if p == page %}active{% endif %}">
+                            <a class="page-link" href="/activity?page={{ p }}">{{ p }}</a>
+                        </li>
+                        {% endfor %}
+                        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                            <a class="page-link" href="/activity?page={{ page + 1 }}">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+                {% endif %}
+                {% else %}
+                <p class="text-muted text-center mb-0">No activity recorded yet</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar Stats -->
+    <div class="col-md-4">
+        <!-- Message Stats -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">Message Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Today</span>
+                    <strong>{{ message_stats.today }}</strong>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>Total</span>
+                    <strong>{{ message_stats.total }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Signal Registrations -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Recent Signal Registrations</h5>
+            </div>
+            <div class="card-body">
+                {% if signal_registrations %}
+                <ul class="list-unstyled mb-0">
+                    {% for reg in signal_registrations %}
+                    <li class="mb-2 pb-2 border-bottom">
+                        <div><strong>{{ reg.email }}</strong></div>
+                        <small class="text-muted">{{ reg.phone }} - {{ reg.registered_at }}</small>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-muted text-center mb-0">No recent registrations</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

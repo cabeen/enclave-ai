@@ -103,6 +103,7 @@ services:
       - litellm
       - langfuse-server
       - redis
+      - postgres
     environment:
       - LITELLM_URL=http://litellm:4000
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
@@ -115,6 +116,7 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     volumes:
       - ./services/admin-control:/app
     restart: unless-stopped
@@ -122,6 +124,32 @@ services:
       - enclave-network
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  admin-dashboard:
+    build: ./services/admin-dashboard
+    container_name: admin-dashboard
+    ports:
+      - "8001:8001"
+    depends_on:
+      - litellm
+      - redis
+      - postgres
+      - admin-service
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - LITELLM_URL=http://litellm:4000
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - ADMIN_SERVICE_URL=http://admin-service:8000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - ADMIN_DASHBOARD_SECRET_KEY=${ADMIN_DASHBOARD_SECRET_KEY:-change-me-in-production}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./services/admin-dashboard:/app
+    restart: unless-stopped
+    networks:
+      - enclave-network
 
   # ===== Signal Services =====
 

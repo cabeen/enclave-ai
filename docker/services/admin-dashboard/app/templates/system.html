@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}System Status - Enclave AI Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>System Status</h2>
+    <button class="btn btn-outline-primary" hx-get="/system/api/status" hx-target="#service-status" hx-swap="innerHTML">
+        <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+    </button>
+</div>
+
+<!-- Service Health -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Service Health</h5>
+    </div>
+    <div class="card-body" id="service-status">
+        <div class="row">
+            {% for service_name, service in services.items() %}
+            <div class="col-md-6 col-lg-3 mb-3">
+                <div class="card h-100 {% if service.status == 'healthy' %}border-success{% else %}border-danger{% endif %}">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="status-badge {{ service.status }}"></span>
+                            <strong>{{ service_name | replace('_', ' ') | title }}</strong>
+                        </div>
+                        <p class="text-muted mb-0 small">
+                            {% if service.status == 'healthy' %}
+                                {% if service.version %}Version: {{ service.version }}{% else %}Connected{% endif %}
+                            {% else %}
+                                {{ service.error or 'Not available' }}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Available Models -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Available Models ({{ models | length }})</h5>
+    </div>
+    <div class="card-body">
+        {% if models %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Model ID</th>
+                        <th>Owner</th>
+                        <th>Type</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for model in models %}
+                    <tr>
+                        <td><code>{{ model.id }}</code></td>
+                        <td>{{ model.owned_by or 'Unknown' }}</td>
+                        <td>{{ model.object or 'model' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center mb-0">No models available or LiteLLM not connected</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

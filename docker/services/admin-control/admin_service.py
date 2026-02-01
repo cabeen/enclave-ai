@@ -8,6 +8,9 @@ from datetime import datetime
 import os
 import sys
 import redis
+import asyncpg
+import asyncio
+from typing import Optional, Dict, Any
 
 app = FastAPI(title="Enclave AI Admin Control Service")
 
@@ -21,9 +24,10 @@ LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "http://langfuse-server:3000")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 
 # LiteLLM routing restored - master key configured in litellm-config.yaml
-# User keys generated via /key/generate API and stored in organization_config.py
+# User keys generated via /key/generate API and stored in PostgreSQL (or organization_config.py as fallback)
 USE_OLLAMA_DIRECT = False
 
 # Initialize Langfuse (optional - disable if keys not provided or initialization fails)
@@ -58,26 +62,145 @@ redis_client = redis.Redis(
     decode_responses=True
 )
 
-# Load organization configuration
+# Database connection pool
+_db_pool: Optional[asyncpg.Pool] = None
+USE_DATABASE = bool(DATABASE_URL)
+
+# Organization config fallback
+ORGANIZATION_CONFIG = {}
+
+# Load fallback configuration from file
 try:
-    from organization_config import ORGANIZATION_CONFIG
+    from organization_config import ORGANIZATION_CONFIG as FILE_CONFIG
+    ORGANIZATION_CONFIG = FILE_CONFIG
+    print(f"Loaded {len(ORGANIZATION_CONFIG)} users from organization_config.py (fallback)", file=sys.stderr)
 except ImportError:
-    print("WARNING: organization_config.py not found. Using default config.", file=sys.stderr)
-    ORGANIZATION_CONFIG = {
-        "admin@example.com": {
-            "role": "admin",
-            "litellm_key": "sk-admin-001",
-            "allowed_models": ["*"],
-            "monthly_budget": 1000.00,
-            "privacy_mode": "flexible",
-            "cloud_allowed": True,
-            "signal_enabled": True,
-            "signal_rate_limits": {
-                "messages_per_hour": 50,
-                "messages_per_day": 500
-            }
-        }
-    }
+    print("WARNING: organization_config.py not found. Will use database only.", file=sys.stderr)
+
+
+async def get_db_pool() -> Optional[asyncpg.Pool]:
+    """Get or create database connection pool."""
+    global _db_pool
+    if not USE_DATABASE:
+        return None
+    if _db_pool is None:
+        try:
+            _db_pool = await asyncpg.create_pool(DATABASE_URL, min_size=2, max_size=10)
+            print("Database connection pool created", file=sys.stderr)
+        except Exception as e:
+            print(f"WARNING: Failed to create database pool: {e}", file=sys.stderr)
+            return None
+    return _db_pool
+
+
+async def get_user_config(email: str) -> Optional[Dict[str, Any]]:
+    """Get user configuration from database, falling back to config file."""
+    pool = await get_db_pool()
+
+    if pool:
+        try:
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow('''
+                    SELECT email, role, litellm_key, monthly_budget, privacy_mode,
+                           cloud_allowed, signal_enabled, registration_password,
+                           registration_password_used, messages_per_hour, messages_per_day,
+                           allowed_models, is_active
+                    FROM users
+                    WHERE email = $1 AND is_active = true
+                ''', email)
+
+                if row:
+                    return {
+                        "role": row["role"],
+                        "litellm_key": row["litellm_key"],
+                        "allowed_models": row["allowed_models"] or ["*"],
+                        "monthly_budget": float(row["monthly_budget"]),
+                        "privacy_mode": row["privacy_mode"],
+                        "cloud_allowed": row["cloud_allowed"],
+                        "signal_enabled": row["signal_enabled"],
+                        "registration_password": row["registration_password"],
+                        "registration_password_used": row["registration_password_used"],
+                        "signal_rate_limits": {
+                            "messages_per_hour": row["messages_per_hour"],
+                            "messages_per_day": row["messages_per_day"]
+                        }
+                    }
+        except Exception as e:
+            print(f"WARNING: Database query failed: {e}, falling back to config file", file=sys.stderr)
+
+    # Fallback to config file
+    if email in ORGANIZATION_CONFIG:
+        return ORGANIZATION_CONFIG[email]
+
+    return None
+
+
+async def get_all_users_for_password_check() -> Dict[str, Dict[str, Any]]:
+    """Get all users for password verification, from database or config file."""
+    result = {}
+    pool = await get_db_pool()
+
+    if pool:
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch('''
+                    SELECT email, role, litellm_key, registration_password,
+                           registration_password_used, signal_enabled, allowed_models
+                    FROM users
+                    WHERE is_active = true AND signal_enabled = true
+                ''')
+
+                for row in rows:
+                    result[row["email"]] = {
+                        "role": row["role"],
+                        "litellm_key": row["litellm_key"],
+                        "registration_password": row["registration_password"],
+                        "registration_password_used": row["registration_password_used"],
+                        "signal_enabled": row["signal_enabled"],
+                        "allowed_models": row["allowed_models"] or ["*"]
+                    }
+
+                if result:
+                    return result
+        except Exception as e:
+            print(f"WARNING: Database query failed: {e}, falling back to config file", file=sys.stderr)
+
+    # Fallback to config file
+    return {email: config for email, config in ORGANIZATION_CONFIG.items()
+            if config.get("signal_enabled", False)}
+
+
+async def mark_password_used_in_db(email: str) -> bool:
+    """Mark registration password as used in database."""
+    pool = await get_db_pool()
+
+    if pool:
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute('''
+                    UPDATE users SET registration_password_used = true
+                    WHERE email = $1
+                ''', email)
+                return True
+        except Exception as e:
+            print(f"WARNING: Failed to update database: {e}", file=sys.stderr)
+
+    return False
+
+
+@app.on_event("startup")
+async def startup():
+    """Initialize database connection on startup."""
+    if USE_DATABASE:
+        await get_db_pool()
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    """Close database connection on shutdown."""
+    global _db_pool
+    if _db_pool:
+        await _db_pool.close()
 
 
 @app.post("/v1/chat/completions")
@@ -88,10 +211,10 @@ async def chat_completions(request: Request):
     # Extract user from LibreChat's auth header
     user_email = request.headers.get("X-User-Email", "admin@organization.com")  # Default for testing
 
-    if user_email not in ORGANIZATION_CONFIG:
+    user_config = await get_user_config(user_email)
+    if not user_config:
         raise HTTPException(status_code=401, detail="Unauthorized user")
 
-    user_config = ORGANIZATION_CONFIG[user_email]
     body = await request.json()
     model = body.get("model")
     messages = body.get("messages", [])
@@ -222,16 +345,16 @@ async def chat_completions(request: Request):
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
-    return {"status": "healthy", "service": "admin-control"}
+    db_status = "connected" if await get_db_pool() else "not configured"
+    return {"status": "healthy", "service": "admin-control", "database": db_status}
 
 
 @app.get("/user/{user_email}/stats")
 async def get_user_stats(user_email: str):
     """Get usage statistics for a user"""
-    if user_email not in ORGANIZATION_CONFIG:
+    user_config = await get_user_config(user_email)
+    if not user_config:
         raise HTTPException(status_code=404, detail="User not found")
-
-    user_config = ORGANIZATION_CONFIG[user_email]
 
     # Query LiteLLM spend API
     async with httpx.AsyncClient() as client:
@@ -258,10 +381,10 @@ async def get_user_stats(user_email: str):
 @app.get("/user/{user_email}")
 async def get_user_by_email(user_email: str):
     """Get user configuration by email"""
-    if user_email not in ORGANIZATION_CONFIG:
+    user_config = await get_user_config(user_email)
+    if not user_config:
         raise HTTPException(status_code=404, detail="User not found")
 
-    user_config = ORGANIZATION_CONFIG[user_email]
     # Don't expose sensitive keys
     response = {k: v for k, v in user_config.items() if k not in ["litellm_key", "registration_password"]}
     response["email"] = user_email
@@ -274,16 +397,24 @@ async def verify_registration_password(request: Request):
     body = await request.json()
     password = body.get("password", "").strip()
 
+    # Get all users for password check
+    users = await get_all_users_for_password_check()
+
     # Search for user with matching unused password
-    for email, config in ORGANIZATION_CONFIG.items():
+    for email, config in users.items():
         if not config.get("signal_enabled", False):
             continue
 
         reg_password = config.get("registration_password")
 
-        # Check Redis for password_used status instead of config file
+        # Check Redis for password_used status (for backwards compatibility)
         password_used_key = f"signal:password_used:{email}"
-        password_used = redis_client.get(password_used_key) == "true"
+        redis_password_used = redis_client.get(password_used_key) == "true"
+
+        # Check database password_used field
+        db_password_used = config.get("registration_password_used", False)
+
+        password_used = redis_password_used or db_password_used
 
         if reg_password and reg_password == password and not password_used:
             # Found matching unused password
@@ -302,10 +433,14 @@ async def mark_password_as_used(request: Request):
     body = await request.json()
     email = body.get("email")
 
-    if email not in ORGANIZATION_CONFIG:
+    user_config = await get_user_config(email)
+    if not user_config:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Mark password as used in Redis (persistent)
+    # Mark password as used in database
+    await mark_password_used_in_db(email)
+
+    # Also mark in Redis (for backwards compatibility)
     password_used_key = f"signal:password_used:{email}"
     redis_client.set(password_used_key, "true")
 
@@ -385,10 +520,10 @@ async def list_available_models():
 @app.get("/user/{user_email}/models")
 async def get_user_models(user_email: str):
     """Get list of models available to a specific user"""
-    if user_email not in ORGANIZATION_CONFIG:
+    user_config = await get_user_config(user_email)
+    if not user_config:
         raise HTTPException(status_code=404, detail="User not found")
 
-    user_config = ORGANIZATION_CONFIG[user_email]
     allowed_models = user_config.get("allowed_models", [])
 
     # If user has "*" access, get all models
@@ -405,6 +540,13 @@ async def get_user_models(user_email: str):
             "models": allowed_models,
             "has_full_access": False
         }
+
+
+@app.post("/admin/reload-config")
+async def reload_config():
+    """Reload configuration from database (clears any caches)."""
+    # Currently no caching, but this endpoint can be used for future cache invalidation
+    return {"status": "success", "message": "Configuration reloaded"}
 
 
 if __name__ == "__main__":

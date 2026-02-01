@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Users - Enclave AI Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Users</h2>
+    <a href="/users/new" class="btn btn-primary">
+        <i class="bi bi-person-plus me-1"></i> Create User
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        {% if users %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Budget</th>
+                        <th>Spend</th>
+                        <th>Privacy</th>
+                        <th>Signal</th>
+                        <th>Dashboard</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>
+                            <a href="/users/{{ u.email }}">{{ u.email }}</a>
+                        </td>
+                        <td>
+                            {% if u.role == 'admin' %}
+                            <span class="badge bg-warning text-dark">{{ u.role }}</span>
+                            {% elif u.role == 'standard' %}
+                            <span class="badge bg-primary">{{ u.role }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ u.role }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if u.is_active %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-danger">Disabled</span>
+                            {% endif %}
+                        </td>
+                        <td>${{ "%.2f"|format(u.monthly_budget) }}</td>
+                        <td>
+                            {% if u.current_spend is not none %}
+                            ${{ "%.2f"|format(u.current_spend) }}
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>{{ u.privacy_mode }}</td>
+                        <td>
+                            {% if u.signal_enabled %}
+                            <i class="bi bi-check-circle text-success"></i>
+                            {% else %}
+                            <i class="bi bi-x-circle text-muted"></i>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if u.has_dashboard_access %}
+                            <i class="bi bi-check-circle text-success"></i>
+                            {% else %}
+                            <i class="bi bi-x-circle text-muted"></i>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="/users/{{ u.email }}" class="btn btn-outline-primary" title="View">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="/users/{{ u.email }}/edit" class="btn btn-outline-secondary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center mb-0">No users found. <a href="/users/new">Create the first user</a></p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
