@@ -145,8 +145,10 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - ADMIN_DASHBOARD_SECRET_KEY=${ADMIN_DASHBOARD_SECRET_KEY:-change-me-in-production}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - DOCKER_API_VERSION=1.43
     volumes:
       - ./services/admin-dashboard:/app
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
     networks:
       - enclave-network

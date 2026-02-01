@@ -128,6 +128,11 @@
                     <i class="bi bi-activity"></i> Activity
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/logs' in request.url.path %}active{% endif %}" href="/logs">
+                    <i class="bi bi-terminal"></i> Logs
+                </a>
+            </li>
         </ul>
         <div class="user-info mt-auto">
             <div class="email mb-2">{{ user.email }}</div>

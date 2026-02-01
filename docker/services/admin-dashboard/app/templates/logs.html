@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Logs - Enclave AI Admin{% endblock %}
+
+{% block head %}
+<style>
+    .log-container {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        font-size: 12px;
+        line-height: 1.4;
+        padding: 1rem;
+        border-radius: 0.375rem;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+    .log-container::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    .log-container::-webkit-scrollbar-track {
+        background: #2d2d2d;
+    }
+    .log-container::-webkit-scrollbar-thumb {
+        background: #555;
+        border-radius: 4px;
+    }
+    .service-btn {
+        margin-right: 0.25rem;
+        margin-bottom: 0.25rem;
+    }
+    .service-btn.active {
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>System Logs</h2>
+    <div>
+        <button class="btn btn-outline-primary btn-sm" onclick="refreshLogs()">
+            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="scrollToBottom()">
+            <i class="bi bi-arrow-down me-1"></i> Bottom
+        </button>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap">
+            <div>
+                {% for service in services %}
+                <a href="/logs?service={{ service }}&tail={{ tail }}"
+                   class="btn btn-sm service-btn {% if service == selected_service %}btn-primary active{% else %}btn-outline-secondary{% endif %}">
+                    {{ service }}
+                </a>
+                {% endfor %}
+            </div>
+            <div class="mt-2 mt-md-0">
+                <select class="form-select form-select-sm" style="width: auto; display: inline-block;"
+                        onchange="window.location.href='/logs?service={{ selected_service }}&tail=' + this.value">
+                    <option value="50" {% if tail == 50 %}selected{% endif %}>50 lines</option>
+                    <option value="100" {% if tail == 100 %}selected{% endif %}>100 lines</option>
+                    <option value="200" {% if tail == 200 %}selected{% endif %}>200 lines</option>
+                    <option value="500" {% if tail == 500 %}selected{% endif %}>500 lines</option>
+                    <option value="1000" {% if tail == 1000 %}selected{% endif %}>1000 lines</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="log-container" id="logContainer">{{ logs }}</div>
+    </div>
+</div>
+
+<div class="text-muted small">
+    <i class="bi bi-info-circle me-1"></i>
+    Showing last {{ tail }} lines from <strong>{{ selected_service }}</strong>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshLogs() {
+    window.location.reload();
+}
+
+function scrollToBottom() {
+    const container = document.getElementById('logContainer');
+    container.scrollTop = container.scrollHeight;
+}
+
+// Auto-scroll to bottom on load
+document.addEventListener('DOMContentLoaded', function() {
+    scrollToBottom();
+});
+</script>
+{% endblock %}
