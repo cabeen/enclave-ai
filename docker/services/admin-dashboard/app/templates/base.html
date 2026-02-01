@@ -248,6 +248,15 @@
             display: flex;
             flex-direction: column;
             flex: 1;
+            height: 100%;
+        }
+        /* Ensure flex layout works on desktop too */
+        @media (min-width: 768px) {
+            .sidebar .offcanvas-body {
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+            }
         }
         /* Ensure backdrop doesn't cover sidebar */
         .offcanvas-backdrop {
@@ -296,6 +305,7 @@
                 <img src="/static/images/logo-alpha.png" alt="Enclave AI" style="height: 150px; margin-bottom: 0.25rem;">
                 <div style="color: #fff; font-weight: 500; font-size: 1.5rem;">Enclave AI</div>
             </div>
+            <!-- Main nav items -->
             <ul class="nav flex-column">
                 <li class="nav-item">
                     <a class="nav-link {% if '/chat' in request.url.path %}active{% endif %}" href="/chat">
@@ -307,9 +317,14 @@
                         <i class="bi bi-file-earmark-text"></i> Documents
                     </a>
                 </li>
+            </ul>
 
+            <!-- Spacer to push admin section to bottom -->
+            <div class="flex-grow-1"></div>
+
+            <!-- Admin nav items -->
+            <ul class="nav flex-column">
                 <li class="nav-section-label">Admin</li>
-
                 <li class="nav-item">
                     <a class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}" href="/dashboard">
                         <i class="bi bi-speedometer2"></i> Dashboard
@@ -336,7 +351,9 @@
                     </a>
                 </li>
             </ul>
-            <div class="account-section mt-auto" style="position: relative;">
+
+            <!-- Account section -->
+            <div class="account-section" style="position: relative;">
                 <div class="account-dropdown" id="account-dropdown">
                     <div class="account-dropdown-header">{{ user.email }}</div>
                     <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#aboutModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
