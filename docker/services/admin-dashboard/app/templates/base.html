@@ -267,6 +267,7 @@
             .sidebar {
                 background: #212529 !important;
                 width: var(--sidebar-width) !important;
+                padding-top: calc(56px + 0.75rem); /* Space for mobile top bar + buffer */
             }
         }
     </style>
@@ -289,11 +290,6 @@
 
     <!-- Sidebar with offcanvas support for mobile -->
     <nav class="sidebar offcanvas-md offcanvas-start" id="mainSidebar" tabindex="-1">
-        <!-- Offcanvas header (mobile only) -->
-        <div class="offcanvas-header d-md-none py-2">
-            <span class="offcanvas-title text-white fw-bold">Enclave AI</span>
-            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-        </div>
 
         <div class="offcanvas-body d-flex flex-column p-0">
             <div class="sidebar-brand text-center d-none d-md-block">
