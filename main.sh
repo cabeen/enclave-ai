@@ -2,10 +2,9 @@
 set -e
 
 # Enclave AI - Main CLI Interface
-# Primary interface for infrastructure and service management
+# Local-first deployment management
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TERRAFORM_DIR="$SCRIPT_DIR/terraform/aws"
 DOCKER_DIR="$SCRIPT_DIR/docker"
 SCRIPTS_DIR="$SCRIPT_DIR/scripts"
 
@@ -34,195 +33,60 @@ error() {
     exit 1
 }
 
-# Get Terraform outputs
-get_instance_ip() {
-    cd "$TERRAFORM_DIR"
-    terraform output -raw public_ip 2>/dev/null || echo ""
-}
-
-get_ssh_command() {
-    cd "$TERRAFORM_DIR"
-    terraform output -raw ssh_command 2>/dev/null || echo ""
-}
-
-get_ssh_key() {
-    cd "$TERRAFORM_DIR"
-    terraform output -raw ssh_key_name 2>/dev/null | xargs -I{} echo ~/.ssh/{}.pem
-}
-
-# Check if Terraform is initialized
-check_terraform_init() {
-    if [ ! -d "$TERRAFORM_DIR/.terraform" ]; then
-        error "Terraform not initialized. Run './main.sh init' first"
+# Check Docker is available
+check_docker() {
+    if ! command -v docker &> /dev/null; then
+        error "Docker not found. Please install Docker Desktop."
     fi
-}
-
-# Check if infrastructure is provisioned
-check_infrastructure() {
-    cd "$TERRAFORM_DIR"
-    if ! terraform output public_ip &>/dev/null; then
-        error "Infrastructure not provisioned. Run './main.sh apply' first"
+    if ! docker info &> /dev/null; then
+        error "Docker daemon not running. Please start Docker Desktop."
     fi
 }
 
 #################################
-# Setup & Prerequisites
+# Configuration
 #################################
-
-cmd_setup() {
-    info "Running AWS setup verification..."
-    bash "$SCRIPTS_DIR/setup-aws.sh"
-}
-
-#################################
-# Infrastructure Management
-#################################
-
-cmd_init() {
-    info "Initializing Terraform..."
-
-    cd "$TERRAFORM_DIR"
-
-    # Check if terraform.tfvars exists
-    if [ ! -f "terraform.tfvars" ]; then
-        warn "terraform.tfvars not found"
-        info "Creating from example template..."
-        cp terraform.tfvars.example terraform.tfvars
-        warn "Please edit terraform/aws/terraform.tfvars with your configuration"
-        warn "Especially: ssh_key_name and allowed_ssh_cidr"
-        exit 0
-    fi
-
-    terraform init
-    success "Terraform initialized"
-}
-
-cmd_plan() {
-    info "Planning infrastructure changes..."
-    check_terraform_init
-
-    cd "$TERRAFORM_DIR"
-    terraform plan
-}
-
-cmd_apply() {
-    info "Provisioning AWS infrastructure..."
-    check_terraform_init
-
-    cd "$TERRAFORM_DIR"
-    terraform apply
-
-    if [ $? -eq 0 ]; then
-        success "Infrastructure provisioned successfully"
-        echo ""
-        info "Instance details:"
-        terraform output
-        echo ""
-        info "Next steps:"
-        echo "  1. ./main.sh install    # Install Docker and dependencies"
-        echo "  2. ./main.sh configure  # Generate configuration files"
-        echo "  3. ./main.sh start      # Start all services"
-    fi
-}
-
-cmd_destroy() {
-    warn "This will destroy all AWS infrastructure!"
-    read -p "Are you sure? (type 'yes' to confirm): " confirm
-
-    if [ "$confirm" != "yes" ]; then
-        info "Cancelled"
-        exit 0
-    fi
-
-    check_terraform_init
-    cd "$TERRAFORM_DIR"
-    terraform destroy
-}
-
-cmd_output() {
-    info "Infrastructure outputs:"
-    check_terraform_init
-    check_infrastructure
-
-    cd "$TERRAFORM_DIR"
-    terraform output
-}
-
-#################################
-# Application Management
-#################################
-
-cmd_install() {
-    info "Installing Docker and dependencies on EC2 instance..."
-    check_infrastructure
-
-    INSTANCE_IP=$(get_instance_ip)
-    SSH_KEY=$(get_ssh_key)
-
-    if [ -z "$INSTANCE_IP" ] || [ -z "$SSH_KEY" ]; then
-        error "Could not determine instance IP or SSH key"
-    fi
-
-    info "Copying installation script to instance..."
-    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SCRIPTS_DIR/install-docker.sh" "ubuntu@$INSTANCE_IP:/tmp/"
-
-    info "Running installation script..."
-    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/install-docker.sh"
-
-    success "Installation complete"
-    info "Next step: ./main.sh configure"
-}
 
 cmd_configure() {
-    info "Generating configuration files..."
-    check_infrastructure
+    info "Checking configuration..."
 
     if [ ! -f "$DOCKER_DIR/.env" ]; then
-        if [ -f "$DOCKER_DIR/.env.template" ]; then
-            info "Creating .env from template..."
-            cp "$DOCKER_DIR/.env.template" "$DOCKER_DIR/.env"
-            warn "Please edit docker/.env with your API keys and secrets"
-            warn "Store sensitive values in 1Password and fill them in manually"
+        if [ -f "$SCRIPT_DIR/.env.example" ]; then
+            info "Creating .env from example template..."
+            cp "$SCRIPT_DIR/.env.example" "$DOCKER_DIR/.env"
+            warn "Please edit docker/.env with your configuration"
+            warn "At minimum, set SIGNAL_PHONE_NUMBER"
             exit 0
         else
-            warn ".env.template not found, skipping .env generation"
+            error ".env.example not found"
         fi
     else
-        info ".env already exists, skipping"
+        success ".env already exists"
     fi
-
-    success "Configuration generated"
-    info "Next step: ./main.sh start"
 }
+
+#################################
+# Service Management
+#################################
 
 cmd_start() {
     info "Starting all services..."
-    check_infrastructure
+    check_docker
 
-    INSTANCE_IP=$(get_instance_ip)
-    SSH_KEY=$(get_ssh_key)
-
-    info "Copying docker-compose files to instance..."
-    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "mkdir -p /opt/enclave-ai/docker"
-
-    # Copy all files including hidden files like .env
-    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -r "$DOCKER_DIR/"* "ubuntu@$INSTANCE_IP:/opt/enclave-ai/docker/"
-    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$DOCKER_DIR/.env" "ubuntu@$INSTANCE_IP:/opt/enclave-ai/docker/" 2>/dev/null || warn ".env file not found, services may not work properly"
-
-    info "Starting Docker Compose..."
-    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose up -d"
+    cd "$DOCKER_DIR"
+    docker compose up -d
 
     success "Services started"
-    cmd_health
+    echo ""
+    cmd_status
 }
 
 cmd_stop() {
     info "Stopping all services..."
-    check_infrastructure
+    check_docker
 
-    INSTANCE_IP=$(get_instance_ip)
-    SSH_KEY=$(get_ssh_key)
-    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose down"
+    cd "$DOCKER_DIR"
+    docker compose down
 
     success "Services stopped"
 }
@@ -235,18 +99,16 @@ cmd_restart() {
 }
 
 cmd_logs() {
-    check_infrastructure
-    INSTANCE_IP=$(get_instance_ip)
-    SSH_KEY=$(get_ssh_key)
-
+    check_docker
     SERVICE=${1:-}
 
+    cd "$DOCKER_DIR"
     if [ -z "$SERVICE" ]; then
         info "Tailing all service logs (Ctrl+C to exit)..."
-        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose logs -f"
+        docker compose logs -f
     else
         info "Tailing logs for $SERVICE (Ctrl+C to exit)..."
-        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "cd /opt/enclave-ai/docker && docker compose logs -f $SERVICE"
+        docker compose logs -f "$SERVICE"
     fi
 }
 
@@ -256,104 +118,72 @@ cmd_logs() {
 
 cmd_health() {
     info "Checking system health..."
-    check_infrastructure
+    check_docker
 
-    INSTANCE_IP=$(get_instance_ip)
-    SSH_KEY=$(get_ssh_key)
-
-    # Copy health check script
-    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SCRIPTS_DIR/health-check.sh" "ubuntu@$INSTANCE_IP:/tmp/"
-
-    # Run health check
-    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/health-check.sh"
-}
-
-cmd_backup() {
-    info "Running backup..."
-    check_infrastructure
-
-    INSTANCE_IP=$(get_instance_ip)
-    SSH_KEY=$(get_ssh_key)
-
-    # Copy backup script
-    scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SCRIPTS_DIR/backup.sh" "ubuntu@$INSTANCE_IP:/tmp/"
-
-    # Run backup
-    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "bash /tmp/backup.sh"
-
-    success "Backup complete"
-    info "Backups are stored in /mnt/data/backups on the instance"
-    info "TODO: Implement S3 backup for off-site storage"
-}
-
-cmd_ssh() {
-    check_infrastructure
-    SSH_CMD=$(get_ssh_command)
-    info "Connecting to instance..."
-    eval "$SSH_CMD"
+    if [ -f "$SCRIPTS_DIR/health-check.sh" ]; then
+        bash "$SCRIPTS_DIR/health-check.sh"
+    else
+        # Fallback inline health check
+        cd "$DOCKER_DIR"
+        echo ""
+        docker compose ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"
+    fi
 }
 
 cmd_status() {
     info "System Status"
     echo ""
+    check_docker
 
-    # Terraform status
-    if [ -d "$TERRAFORM_DIR/.terraform" ]; then
-        success "Terraform: Initialized"
+    # Check .env
+    if [ -f "$DOCKER_DIR/.env" ]; then
+        success "Configuration: .env exists"
     else
-        warn "Terraform: Not initialized (run ./main.sh init)"
+        warn "Configuration: .env missing (run ./main.sh configure)"
     fi
 
-    # Infrastructure status
-    if get_instance_ip &>/dev/null; then
-        success "Infrastructure: Provisioned"
-        INSTANCE_IP=$(get_instance_ip)
-        SSH_KEY=$(get_ssh_key)
-        info "  Instance IP: $INSTANCE_IP"
-    else
-        warn "Infrastructure: Not provisioned (run ./main.sh apply)"
-        return
-    fi
+    # Check running containers
+    cd "$DOCKER_DIR"
+    RUNNING=$(docker compose ps --status running -q 2>/dev/null | wc -l | tr -d ' ')
+    TOTAL=$(docker compose ps -q 2>/dev/null | wc -l | tr -d ' ')
 
-    # Check if services are running
-    if ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no -o ConnectTimeout=5 "ubuntu@$INSTANCE_IP" "docker ps" &>/dev/null; then
-        success "SSH: Accessible"
-
-        # Check running containers
-        RUNNING=$(ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "ubuntu@$INSTANCE_IP" "docker ps --format '{{.Names}}'" 2>/dev/null | wc -l)
-        if [ "$RUNNING" -gt 0 ]; then
-            success "Services: $RUNNING containers running"
-        else
-            warn "Services: No containers running (run ./main.sh start)"
-        fi
+    if [ "$RUNNING" -gt 0 ]; then
+        success "Services: $RUNNING/$TOTAL containers running"
+        echo ""
+        docker compose ps --format "table {{.Name}}\t{{.Status}}"
     else
-        warn "SSH: Not accessible or Docker not installed"
+        warn "Services: No containers running (run ./main.sh start)"
     fi
 }
 
-#################################
-# Development
-#################################
-
 cmd_validate() {
     info "Validating configuration..."
-
-    # Validate Terraform
-    cd "$TERRAFORM_DIR"
-    terraform validate
-    success "Terraform configuration valid"
+    check_docker
 
     # Validate Docker Compose
     if [ -f "$DOCKER_DIR/docker-compose.yml" ]; then
         cd "$DOCKER_DIR"
         docker compose config > /dev/null
         success "Docker Compose configuration valid"
+    else
+        error "docker-compose.yml not found"
+    fi
+
+    # Check .env
+    if [ -f "$DOCKER_DIR/.env" ]; then
+        success ".env file exists"
+    else
+        warn ".env file missing"
     fi
 }
 
 cmd_create_user() {
     info "Creating LibreChat user..."
-    bash "$SCRIPTS_DIR/create-user.sh" "$@"
+    if [ -f "$SCRIPTS_DIR/create-user.sh" ]; then
+        bash "$SCRIPTS_DIR/create-user.sh" "$@"
+    else
+        error "create-user.sh script not found"
+    fi
 }
 
 #################################
@@ -362,24 +192,15 @@ cmd_create_user() {
 
 cmd_help() {
     cat <<EOF
-Enclave AI - Main CLI Interface
+Enclave AI - Local Deployment CLI
 
 USAGE:
     ./main.sh <command> [options]
 
-SETUP & PREREQUISITES:
-    setup           Verify AWS credentials and create initial config
+CONFIGURATION:
+    configure       Check/create configuration files
 
-INFRASTRUCTURE MANAGEMENT:
-    init            Initialize Terraform
-    plan            Plan infrastructure changes
-    apply           Provision AWS infrastructure
-    destroy         Destroy all infrastructure
-    output          Show infrastructure outputs (IPs, URLs)
-
-APPLICATION MANAGEMENT:
-    install         Install Docker and dependencies on EC2
-    configure       Generate configuration files
+SERVICE MANAGEMENT:
     start           Start all services
     stop            Stop all services
     restart         Restart all services
@@ -387,32 +208,23 @@ APPLICATION MANAGEMENT:
 
 OPERATIONS:
     health          Check health of all services
-    backup          Backup databases (local only, TODO: S3)
-    ssh             SSH into EC2 instance
     status          Show overall system status
+    validate        Validate configuration files
     create-user     Enable registration to create a LibreChat user
-
-DEVELOPMENT:
-    validate        Validate all configuration files
 
 EXAMPLES:
     # Initial setup
-    ./main.sh setup  # Verify AWS, create config
-    ./main.sh init
-    ./main.sh plan
-    ./main.sh apply
-    ./main.sh install
-    ./main.sh configure
-    ./main.sh start
+    ./main.sh configure    # Create .env from template
+    # Edit docker/.env with your settings
+    ./main.sh start        # Start all services
 
-    # Operations
-    ./main.sh status
-    ./main.sh health
-    ./main.sh logs librechat
-    ./main.sh backup
+    # Daily operations
+    ./main.sh status       # Check what's running
+    ./main.sh logs         # View all logs
+    ./main.sh logs signal-adapter  # View specific service
 
     # Troubleshooting
-    ./main.sh ssh
+    ./main.sh health
     ./main.sh restart
 
 EOF
@@ -425,19 +237,10 @@ EOF
 COMMAND=${1:-}
 
 case "$COMMAND" in
-    # Setup
-    setup)      cmd_setup ;;
-
-    # Infrastructure
-    init)       cmd_init ;;
-    plan)       cmd_plan ;;
-    apply)      cmd_apply ;;
-    destroy)    cmd_destroy ;;
-    output)     cmd_output ;;
-
-    # Application
-    install)    cmd_install ;;
+    # Configuration
     configure)  cmd_configure ;;
+
+    # Service Management
     start)      cmd_start ;;
     stop)       cmd_stop ;;
     restart)    cmd_restart ;;
@@ -445,13 +248,9 @@ case "$COMMAND" in
 
     # Operations
     health)         cmd_health ;;
-    backup)         cmd_backup ;;
-    ssh)            cmd_ssh ;;
     status)         cmd_status ;;
-    create-user)    cmd_create_user "$2" ;;
-
-    # Development
     validate)       cmd_validate ;;
+    create-user)    cmd_create_user "$2" ;;
 
     # Help
     help|--help|-h|"") cmd_help ;;

@@ -302,80 +302,16 @@ docker-compose up -d --force-recreate litellm
 
 **Note:** If traces don't appear, make sure you don't have old `LANGFUSE_*` environment variables exported in your shell (run `unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY` if needed).
 
-## AWS Deployment (Production)
-
-For deploying to AWS with Terraform:
-
-### Step 1: Configure Terraform
-
-```bash
-# Initialize Terraform
-./main.sh init
-
-# Edit terraform variables
-vi terraform/aws/terraform.tfvars
-```
-
-**Required settings:**
-- `ssh_key_name`: Your AWS SSH key name
-- `allowed_ssh_cidr`: Your IP address (e.g., `["1.2.3.4/32"]`)
-
-### Step 2: Deploy Infrastructure
-
-```bash
-# Preview changes
-./main.sh plan
-
-# Create infrastructure
-./main.sh apply
-
-# Note the public IP
-./main.sh output
-```
-
-### Step 3: Install Services
-
-```bash
-# Install Docker on EC2 instance
-./main.sh install
-
-# Configure environment
-./main.sh configure
-
-# Start services
-./main.sh start
-```
-
-### Step 4: Register Signal
-
-```bash
-# SSH to instance
-./main.sh ssh
-
-# Register Signal bot
-cd /opt/enclave-ai
-./scripts/register-signal.sh +1234567890
-```
-
 ## Accessing Services
 
-Get your instance IP:
-```bash
-./main.sh output  # For AWS deployment
-# OR
-docker-compose ps  # For local, services on localhost
-```
-
-**Service URLs:**
-- **Langfuse Dashboard**: `http://<IP>:3001` - Analytics and logs
-- **LiteLLM API**: `http://<IP>:4000` - Model proxy (internal)
-- **Admin Service**: `http://<IP>:8000` - Control service (internal)
-- **Signal CLI**: `http://<IP>:8080` - Signal interface (internal)
-- **Signal Adapter**: `http://<IP>:7100` - Message processor (internal)
+**Service URLs (localhost):**
+- **Langfuse Dashboard**: `http://localhost:3001` - Analytics and logs
+- **LiteLLM API**: `http://localhost:4000` - Model proxy (internal)
+- **Admin Service**: `http://localhost:8000` - Control service (internal)
+- **Signal CLI**: `http://localhost:8080` - Signal interface (internal)
+- **Signal Adapter**: `http://localhost:7100` - Message processor (internal)
 
 ## Common Commands
-
-### Local Deployment
 
 All commands assume you're in the `docker/` directory (with symlinked `.env`).
 
@@ -405,27 +341,13 @@ cd ..
 ./scripts/add-user.sh alice@example.com +15551234567 standard
 ```
 
-### AWS Deployment (via main.sh)
+**Or use the CLI wrapper:**
 
 ```bash
-# Check system status
-./main.sh status
-
-# View logs
-./main.sh logs
-./main.sh logs signal-adapter
-
-# SSH into instance
-./main.sh ssh
-
-# Restart services
-./main.sh restart
-
-# Run backup
-./main.sh backup
-
-# Destroy infrastructure (DANGEROUS!)
-./main.sh destroy
+./main.sh status    # Check system status
+./main.sh logs      # View all logs
+./main.sh restart   # Restart services
+./main.sh health    # Run health check
 ```
 
 ## Configuration
