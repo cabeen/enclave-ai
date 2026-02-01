@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 from . import config
 from .database import init_db, close_pool, get_pool
 from .auth import get_current_user
-from .routers import auth, dashboard, users, system, activity, logs, chat, documents
+from .routers import auth, dashboard, users, system, activity, logs, chat, documents, settings
 
 # Configure logging
 logging.basicConfig(
@@ -60,6 +60,7 @@ app.include_router(activity.router)
 app.include_router(logs.router)
 app.include_router(chat.router)
 app.include_router(documents.router)
+app.include_router(settings.router)
 
 
 @app.get("/health")

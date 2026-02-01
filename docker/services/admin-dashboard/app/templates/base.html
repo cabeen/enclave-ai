@@ -238,10 +238,10 @@
         <div class="account-section mt-auto" style="position: relative;">
             <div class="account-dropdown" id="account-dropdown">
                 <div class="account-dropdown-header">{{ user.email }}</div>
-                <a href="/about" class="account-dropdown-item">
+                <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#aboutModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
                     <i class="bi bi-info-circle"></i> About
                 </a>
-                <a href="/help" class="account-dropdown-item">
+                <a href="#" class="account-dropdown-item" data-bs-toggle="modal" data-bs-target="#helpModal" onclick="document.getElementById('account-dropdown').classList.remove('show')">
                     <i class="bi bi-question-circle"></i> Help
                 </a>
                 <a href="/settings" class="account-dropdown-item">
@@ -264,6 +264,56 @@
     <main class="{% if user %}main-content{% endif %}">
         {% block content %}{% endblock %}
     </main>
+
+    <!-- About Modal -->
+    <div class="modal fade" id="aboutModal" tabindex="-1" aria-labelledby="aboutModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title" id="aboutModalLabel">About Enclave AI</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <img src="/static/images/logo-alpha.png" alt="Enclave AI" style="height: 120px; margin-bottom: 1rem;">
+                    <h4>Enclave AI</h4>
+                    <p class="text-secondary mb-3">Privacy-focused AI assistant</p>
+                    <p class="small text-secondary mb-1">Version 1.0.0</p>
+                    <p class="small text-secondary">&copy; 2024-2025 Saturna Tech</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div class="modal fade" id="helpModal" tabindex="-1" aria-labelledby="helpModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title" id="helpModalLabel">Help</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <h6><i class="bi bi-chat-dots me-2"></i>Chat</h6>
+                    <p class="text-secondary small">Start conversations with AI models. Select a model from the dropdown and type your message.</p>
+
+                    <h6><i class="bi bi-file-earmark-text me-2"></i>Documents</h6>
+                    <p class="text-secondary small">Upload documents (PDF, DOCX, TXT, MD) to create a personal knowledge base. Use <code>/docs &lt;query&gt;</code> in chat to search your documents.</p>
+
+                    <h6><i class="bi bi-shield-check me-2"></i>Privacy</h6>
+                    <p class="text-secondary small">Local models (marked with a green shield) process data on your own hardware. Cloud models send data to external providers.</p>
+
+                    <h6><i class="bi bi-keyboard me-2"></i>Keyboard Shortcuts</h6>
+                    <ul class="text-secondary small mb-4">
+                        <li><kbd>Enter</kbd> - Send message</li>
+                        <li><kbd>Shift+Enter</kbd> - New line</li>
+                    </ul>
+
+                    <h6><i class="bi bi-envelope me-2"></i>Support</h6>
+                    <p class="text-secondary small mb-0">Need help? Contact us at <a href="mailto:support@enclavelabs.ai" class="text-info">support@enclavelabs.ai</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>

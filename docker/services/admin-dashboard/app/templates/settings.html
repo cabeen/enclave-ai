@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Enclave AI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Settings</h2>
+</div>
+
+{% if success == 'profile' %}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    Profile updated successfully.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% elif success == 'password' %}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    Password changed successfully.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% elif error == 'mismatch' %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    New passwords do not match.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% elif error == 'short' %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    Password must be at least 8 characters.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% elif error == 'wrongpass' %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    Current password is incorrect.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% elif error %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    An error occurred. Please try again.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<div class="row">
+    <!-- Profile Section -->
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-person me-2"></i>Profile</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="/settings/update-profile">
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" value="{{ user.email }}" disabled>
+                        <div class="form-text">Email cannot be changed.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="display_name" class="form-label">Display Name</label>
+                        <input type="text" class="form-control" id="display_name" name="display_name"
+                               value="{{ user_info.display_name or '' }}" placeholder="Enter a display name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Role</label>
+                        <input type="text" class="form-control" value="{{ user_info.role or 'user' }}" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Member Since</label>
+                        <input type="text" class="form-control"
+                               value="{{ user_info.created_at.strftime('%B %d, %Y') if user_info.created_at else 'Unknown' }}" disabled>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i> Save Changes
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Usage Stats Section -->
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-bar-chart me-2"></i>Usage Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <div class="fs-3 fw-bold text-primary">{{ stats.conversation_count }}</div>
+                            <div class="text-muted small">Conversations</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <div class="fs-3 fw-bold text-primary">{{ stats.document_count }}</div>
+                            <div class="text-muted small">Documents</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <div class="fs-3 fw-bold text-primary">{{ stats.total_requests }}</div>
+                            <div class="text-muted small">Total Requests</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <div class="fs-3 fw-bold text-primary">{{ stats.requests_today }}</div>
+                            <div class="text-muted small">Requests Today</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <div class="fs-3 fw-bold text-primary">{{ "{:,.0f}".format(stats.total_tokens) }}</div>
+                            <div class="text-muted small">Total Tokens</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <div class="fs-3 fw-bold text-primary">${{ "{:.2f}".format(stats.total_spend) }}</div>
+                            <div class="text-muted small">Total Spend</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Change Password Section -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-key me-2"></i>Change Password</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="/settings/change-password">
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label">Current Password</label>
+                        <input type="password" class="form-control" id="current_password" name="current_password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label">New Password</label>
+                        <input type="password" class="form-control" id="new_password" name="new_password" required minlength="8">
+                        <div class="form-text">Must be at least 8 characters.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirm_password" class="form-label">Confirm New Password</label>
+                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+                    </div>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-key me-1"></i> Change Password
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Management Section -->
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-database me-2"></i>Data Management</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Manage your data stored in Enclave AI.</p>
+
+                <div class="d-grid gap-2">
+                    <a href="/documents" class="btn btn-outline-primary">
+                        <i class="bi bi-file-earmark-text me-1"></i> Manage Documents
+                    </a>
+                    <a href="/chat" class="btn btn-outline-primary">
+                        <i class="bi bi-chat-dots me-1"></i> View Conversations
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
