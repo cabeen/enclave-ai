@@ -1,0 +1,665 @@
+{% extends "base.html" %}
+
+{% block title %}Chat - Enclave AI{% endblock %}
+
+{% block head %}
+<!-- Markdown rendering -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Syntax highlighting -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css">
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/javascript.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/bash.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/json.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/sql.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/yaml.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/xml.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/css.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/markdown.min.js"></script>
+<script>
+    // Configure marked with syntax highlighting
+    marked.setOptions({
+        breaks: true,
+        gfm: true,
+        highlight: function(code, lang) {
+            if (lang && hljs.getLanguage(lang)) {
+                try {
+                    return hljs.highlight(code, { language: lang }).value;
+                } catch (e) {}
+            }
+            return hljs.highlightAuto(code).value;
+        }
+    });
+</script>
+<style>
+    .chat-container {
+        display: flex;
+        height: calc(100vh - 3rem);
+        margin: -1.5rem;
+    }
+
+    .chat-sidebar {
+        width: 280px;
+        background: #fff;
+        border-right: 1px solid #dee2e6;
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+    }
+
+    .chat-sidebar-header {
+        padding: 1rem;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .conversation-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0.5rem;
+    }
+
+    .conversation-item {
+        display: flex;
+        align-items: center;
+        padding: 0.75rem;
+        margin-bottom: 0.25rem;
+        border-radius: 0.375rem;
+        cursor: pointer;
+        text-decoration: none;
+        color: #212529;
+        transition: background-color 0.15s;
+    }
+
+    .conversation-item:hover {
+        background: #f8f9fa;
+        color: #212529;
+    }
+
+    .conversation-item.active {
+        background: #e7f1ff;
+        color: #0d6efd;
+    }
+
+    .conversation-item i {
+        margin-right: 0.75rem;
+        color: #6c757d;
+    }
+
+    .conversation-item.active i {
+        color: #0d6efd;
+    }
+
+    .conversation-title {
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.9rem;
+    }
+
+    .conversation-date {
+        font-size: 0.75rem;
+        color: #6c757d;
+    }
+
+    .chat-main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .chat-header {
+        padding: 1rem;
+        background: #fff;
+        border-bottom: 1px solid #dee2e6;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem;
+        background: #f8f9fa;
+    }
+
+    .message {
+        max-width: 800px;
+        margin: 0 auto 1.5rem;
+    }
+
+    .message-user {
+        display: flex;
+        gap: 1rem;
+    }
+
+    .message-assistant {
+        display: flex;
+        gap: 1rem;
+    }
+
+    .message-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 0.875rem;
+    }
+
+    .message-user .message-avatar {
+        background: #0d6efd;
+        color: #fff;
+    }
+
+    .message-assistant .message-avatar {
+        background: #6c757d;
+        color: #fff;
+    }
+
+    .message-content {
+        flex: 1;
+        background: #fff;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .message-content pre {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        padding: 1rem;
+        border-radius: 0.375rem;
+        overflow-x: auto;
+        margin: 0.5rem 0;
+    }
+
+    .message-content code {
+        background: #f1f3f4;
+        padding: 0.125rem 0.375rem;
+        border-radius: 0.25rem;
+        font-size: 0.875rem;
+    }
+
+    .message-content pre code {
+        background: transparent;
+        padding: 0;
+    }
+
+    /* Markdown styling */
+    .message-content p {
+        margin-bottom: 0.75rem;
+    }
+
+    .message-content p:last-child {
+        margin-bottom: 0;
+    }
+
+    .message-content ul, .message-content ol {
+        margin: 0.5rem 0;
+        padding-left: 1.5rem;
+    }
+
+    .message-content li {
+        margin-bottom: 0.25rem;
+    }
+
+    .message-content h1, .message-content h2, .message-content h3,
+    .message-content h4, .message-content h5, .message-content h6 {
+        margin-top: 1rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .message-content h1:first-child, .message-content h2:first-child,
+    .message-content h3:first-child, .message-content h4:first-child {
+        margin-top: 0;
+    }
+
+    .message-content blockquote {
+        border-left: 4px solid #dee2e6;
+        padding-left: 1rem;
+        margin: 0.5rem 0;
+        color: #6c757d;
+    }
+
+    .message-content table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 0.5rem 0;
+    }
+
+    .message-content th, .message-content td {
+        border: 1px solid #dee2e6;
+        padding: 0.5rem;
+        text-align: left;
+    }
+
+    .message-content th {
+        background: #f8f9fa;
+    }
+
+    .message-content hr {
+        border: none;
+        border-top: 1px solid #dee2e6;
+        margin: 1rem 0;
+    }
+
+    .message-content a {
+        color: #0d6efd;
+    }
+
+    .message-content strong {
+        font-weight: 600;
+    }
+
+    .chat-input-container {
+        padding: 1rem;
+        background: #fff;
+        border-top: 1px solid #dee2e6;
+    }
+
+    .chat-input-wrapper {
+        max-width: 800px;
+        margin: 0 auto;
+    }
+
+    .chat-input-form {
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .chat-input {
+        flex: 1;
+        border: 1px solid #dee2e6;
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+        resize: none;
+        min-height: 48px;
+        max-height: 200px;
+    }
+
+    .chat-input:focus {
+        outline: none;
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    }
+
+    .chat-hint {
+        font-size: 0.75rem;
+        color: #6c757d;
+        margin-top: 0.5rem;
+    }
+
+    .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: #6c757d;
+    }
+
+    .empty-state i {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+    }
+
+    .typing-indicator {
+        display: inline-flex;
+        gap: 4px;
+        padding: 0.5rem 1rem;
+    }
+
+    .typing-indicator span {
+        width: 8px;
+        height: 8px;
+        background: #6c757d;
+        border-radius: 50%;
+        animation: typing 1.4s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) {
+        animation-delay: 0.2s;
+    }
+
+    .typing-indicator span:nth-child(3) {
+        animation-delay: 0.4s;
+    }
+
+    @keyframes typing {
+        0%, 60%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-4px); }
+    }
+
+    .date-separator {
+        text-align: center;
+        color: #6c757d;
+        font-size: 0.75rem;
+        margin: 1rem 0;
+    }
+
+    .date-separator span {
+        background: #f8f9fa;
+        padding: 0 0.5rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+    <!-- Sidebar -->
+    <div class="chat-sidebar">
+        <div class="chat-sidebar-header">
+            <button class="btn btn-primary w-100" onclick="createNewConversation()">
+                <i class="bi bi-plus-lg me-2"></i> New Chat
+            </button>
+        </div>
+
+        <div class="conversation-list">
+            {% if conversations %}
+                {% set today = None %}
+                {% for conv in conversations %}
+                    <a href="/chat/{{ conv.id }}"
+                       class="conversation-item {% if current_conversation and current_conversation.id == conv.id %}active{% endif %}">
+                        <i class="bi bi-chat-text"></i>
+                        <div class="conversation-title">{{ conv.title }}</div>
+                    </a>
+                {% endfor %}
+            {% else %}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-chat-dots fs-3 d-block mb-2"></i>
+                    <small>No conversations yet</small>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Main Chat Area -->
+    <div class="chat-main">
+        <!-- Header -->
+        <div class="chat-header">
+            <div class="flex-grow-1">
+                {% if current_conversation %}
+                    <h5 class="mb-0">{{ current_conversation.title }}</h5>
+                {% else %}
+                    <h5 class="mb-0">New Conversation</h5>
+                {% endif %}
+            </div>
+            <select id="model-selector" class="form-select" style="width: auto;">
+                {% for model in models %}
+                    <option value="{{ model }}"
+                        {% if current_conversation and current_conversation.model == model %}selected{% endif %}
+                        {% if not current_conversation and loop.first %}selected{% endif %}>
+                        {{ model }}
+                    </option>
+                {% endfor %}
+            </select>
+            {% if current_conversation %}
+                <button class="btn btn-outline-danger btn-sm" onclick="deleteConversation({{ current_conversation.id }})" title="Delete conversation">
+                    <i class="bi bi-trash"></i>
+                </button>
+            {% endif %}
+        </div>
+
+        <!-- Messages -->
+        <div class="chat-messages" id="messages-container">
+            {% if messages %}
+                {% for msg in messages %}
+                    <div class="message message-{{ msg.role }}">
+                        <div class="message-avatar">
+                            {% if msg.role == 'user' %}
+                                <i class="bi bi-person"></i>
+                            {% else %}
+                                <i class="bi bi-robot"></i>
+                            {% endif %}
+                        </div>
+                        <div class="message-content markdown-content" id="message-{{ loop.index }}" data-raw="{{ msg.content | e }}">{{ msg.content }}</div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state" id="empty-state">
+                    <i class="bi bi-chat-dots"></i>
+                    <h5>Start a conversation</h5>
+                    <p>Send a message to begin chatting with the AI</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Input -->
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <form id="chat-form" class="chat-input-form" onsubmit="sendMessage(event)">
+                    <textarea
+                        id="message-input"
+                        class="chat-input"
+                        placeholder="Type a message..."
+                        rows="1"
+                        onkeydown="handleKeyDown(event)"
+                    ></textarea>
+                    <button type="submit" class="btn btn-primary" id="send-button">
+                        <i class="bi bi-send"></i>
+                    </button>
+                </form>
+                <div class="chat-hint">
+                    Type <code>/docs &lt;query&gt;</code> to search your documents
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const messagesContainer = document.getElementById('messages-container');
+    const messageInput = document.getElementById('message-input');
+    const sendButton = document.getElementById('send-button');
+    const modelSelector = document.getElementById('model-selector');
+    let currentConversationId = {{ current_conversation.id if current_conversation else 'null' }};
+
+    // Render markdown content
+    function renderMarkdown(text) {
+        return marked.parse(text);
+    }
+
+    // Render all markdown content on page load
+    function renderExistingMessages() {
+        document.querySelectorAll('.markdown-content').forEach(el => {
+            const rawContent = el.dataset.raw || el.textContent;
+            el.innerHTML = renderMarkdown(rawContent);
+        });
+    }
+
+    // Apply markdown rendering to a single element
+    function applyMarkdown(element, content) {
+        element.innerHTML = renderMarkdown(content);
+        element.classList.add('markdown-content');
+    }
+
+    // Initialize markdown on page load
+    renderExistingMessages();
+
+    // Auto-resize textarea
+    messageInput.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 200) + 'px';
+    });
+
+    function handleKeyDown(event) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage(event);
+        }
+    }
+
+    async function createNewConversation() {
+        const model = modelSelector.value;
+        const formData = new FormData();
+        formData.append('model', model);
+
+        try {
+            const response = await fetch('/chat/new', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await response.json();
+            window.location.href = data.redirect;
+        } catch (error) {
+            console.error('Error creating conversation:', error);
+        }
+    }
+
+    async function sendMessage(event) {
+        event.preventDefault();
+
+        const content = messageInput.value.trim();
+        if (!content) return;
+
+        // Clear input
+        messageInput.value = '';
+        messageInput.style.height = 'auto';
+
+        // Remove empty state
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) {
+            emptyState.remove();
+        }
+
+        // Add user message to UI
+        const userMessageHtml = `
+            <div class="message message-user">
+                <div class="message-avatar"><i class="bi bi-person"></i></div>
+                <div class="message-content">${escapeHtml(content)}</div>
+            </div>
+        `;
+        messagesContainer.insertAdjacentHTML('beforeend', userMessageHtml);
+
+        // Add typing indicator
+        const typingHtml = `
+            <div class="message message-assistant" id="typing-indicator">
+                <div class="message-avatar"><i class="bi bi-robot"></i></div>
+                <div class="message-content">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            </div>
+        `;
+        messagesContainer.insertAdjacentHTML('beforeend', typingHtml);
+        scrollToBottom();
+
+        // Disable input
+        messageInput.disabled = true;
+        sendButton.disabled = true;
+
+        try {
+            // Create conversation if needed
+            if (!currentConversationId) {
+                const formData = new FormData();
+                formData.append('model', modelSelector.value);
+                const createResponse = await fetch('/chat/new', {
+                    method: 'POST',
+                    body: formData
+                });
+                const createData = await createResponse.json();
+                currentConversationId = createData.conversation_id;
+                history.pushState({}, '', `/chat/${currentConversationId}`);
+            }
+
+            // Send message
+            const formData = new FormData();
+            formData.append('content', content);
+            formData.append('model', modelSelector.value);
+
+            const response = await fetch(`/chat/${currentConversationId}/message`, {
+                method: 'POST',
+                body: formData
+            });
+
+            // Remove typing indicator
+            document.getElementById('typing-indicator').remove();
+
+            if (response.ok) {
+                const html = await response.text();
+                // Parse the response to get the assistant message
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const messages = doc.querySelectorAll('.message');
+
+                // We already added the user message, so just add the assistant message
+                if (messages.length >= 2) {
+                    messagesContainer.insertAdjacentHTML('beforeend', messages[1].outerHTML);
+                    // Render markdown in the newly added message
+                    const addedMessage = messagesContainer.querySelector('.message:last-child .message-content');
+                    if (addedMessage) {
+                        const rawContent = addedMessage.dataset.raw || addedMessage.textContent;
+                        applyMarkdown(addedMessage, rawContent);
+                    }
+                }
+            } else {
+                // Show error
+                const errorHtml = `
+                    <div class="message message-assistant">
+                        <div class="message-avatar"><i class="bi bi-robot"></i></div>
+                        <div class="message-content text-danger">Error: Failed to send message</div>
+                    </div>
+                `;
+                messagesContainer.insertAdjacentHTML('beforeend', errorHtml);
+            }
+
+        } catch (error) {
+            console.error('Error:', error);
+            document.getElementById('typing-indicator')?.remove();
+            const errorHtml = `
+                <div class="message message-assistant">
+                    <div class="message-avatar"><i class="bi bi-robot"></i></div>
+                    <div class="message-content text-danger">Error: ${escapeHtml(error.message)}</div>
+                </div>
+            `;
+            messagesContainer.insertAdjacentHTML('beforeend', errorHtml);
+        }
+
+        // Re-enable input
+        messageInput.disabled = false;
+        sendButton.disabled = false;
+        messageInput.focus();
+        scrollToBottom();
+    }
+
+    async function deleteConversation(id) {
+        if (!confirm('Delete this conversation?')) return;
+
+        try {
+            const response = await fetch(`/chat/${id}`, {
+                method: 'DELETE'
+            });
+            if (response.ok) {
+                window.location.href = '/chat';
+            }
+        } catch (error) {
+            console.error('Error deleting conversation:', error);
+        }
+    }
+
+    function scrollToBottom() {
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // Scroll to bottom on load
+    scrollToBottom();
+
+    // Focus input
+    messageInput.focus();
+</script>
+{% endblock %}

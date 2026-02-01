@@ -1,0 +1,44 @@
+<div class="document-card" data-document-id="{{ document.id }}">
+    <div class="document-icon {{ document.file_type }}">
+        {% if document.file_type == 'pdf' %}
+            <i class="bi bi-file-earmark-pdf"></i>
+        {% elif document.file_type in ['docx', 'doc'] %}
+            <i class="bi bi-file-earmark-word"></i>
+        {% elif document.file_type == 'markdown' %}
+            <i class="bi bi-markdown"></i>
+        {% else %}
+            <i class="bi bi-file-earmark-text"></i>
+        {% endif %}
+    </div>
+
+    <div class="document-info">
+        <div class="document-name" title="{{ document.original_name }}">{{ document.original_name }}</div>
+        <div class="document-meta">
+            {{ document.formatted_size }} &middot;
+            {% if document.created_at %}
+                {{ document.created_at.strftime('%b %d, %Y') if document.created_at.strftime else document.created_at }}
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="document-status">
+        <span class="status-badge {{ document.status }}"
+              {% if document.status == 'error' %}title="{{ document.error_message or 'Processing failed' }}"{% endif %}>
+            {% if document.status == 'processing' %}
+                Processing
+            {% elif document.status == 'ready' %}
+                Ready
+            {% elif document.status == 'error' %}
+                Error
+            {% else %}
+                {{ document.status }}
+            {% endif %}
+        </span>
+    </div>
+
+    <div class="document-actions">
+        <button class="btn btn-outline-danger btn-sm" onclick="deleteDocument({{ document.id }}, this)" title="Delete document">
+            <i class="bi bi-trash"></i>
+        </button>
+    </div>
+</div>

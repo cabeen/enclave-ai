@@ -1,0 +1,12 @@
+{% for msg in messages %}
+<div class="message message-{{ msg.role }}">
+    <div class="message-avatar">
+        {% if msg.role == 'user' %}
+            <i class="bi bi-person"></i>
+        {% else %}
+            <i class="bi bi-robot"></i>
+        {% endif %}
+    </div>
+    <div class="message-content markdown-content" data-raw="{{ msg.content | e }}">{{ msg.content }}</div>
+</div>
+{% endfor %}

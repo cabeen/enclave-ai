@@ -2,15 +2,25 @@
 # Handles privacy-aware routing, role-based permissions, and multi-modal controls
 
 from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import StreamingResponse
 import httpx
 from langfuse import Langfuse
 from datetime import datetime
 import os
 import sys
+import json
 import redis
 import asyncpg
 import asyncio
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
+
+# Import RAG service
+try:
+    from rag_service import ingest_document, query_documents, get_document_stats
+    HAS_RAG = True
+except ImportError as e:
+    print(f"WARNING: RAG service not available: {e}", file=sys.stderr)
+    HAS_RAG = False
 
 app = FastAPI(title="Enclave AI Admin Control Service")
 
@@ -547,6 +557,212 @@ async def reload_config():
     """Reload configuration from database (clears any caches)."""
     # Currently no caching, but this endpoint can be used for future cache invalidation
     return {"status": "success", "message": "Configuration reloaded"}
+
+
+# ===== Chat Endpoints =====
+
+@app.post("/chat")
+async def chat_completion(request: Request):
+    """
+    Chat completion endpoint for web chat interface.
+    Similar to /v1/chat/completions but simplified for dashboard use.
+    """
+    user_email = request.headers.get("X-User-Email")
+    if not user_email:
+        raise HTTPException(status_code=401, detail="Missing X-User-Email header")
+
+    user_config = await get_user_config(user_email)
+    if not user_config:
+        raise HTTPException(status_code=401, detail="Unauthorized user")
+
+    body = await request.json()
+    model = body.get("model")
+    messages = body.get("messages", [])
+
+    # Check if model is allowed for this user
+    allowed_models = user_config.get("allowed_models", ["*"])
+    if "*" not in allowed_models and model not in allowed_models:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Model '{model}' is not allowed for your account."
+        )
+
+    # Forward to LiteLLM with user's key
+    headers = {
+        "Authorization": f"Bearer {user_config['litellm_key']}",
+        "Content-Type": "application/json"
+    }
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{LITELLM_URL}/chat/completions",
+                json={
+                    "model": model,
+                    "messages": messages,
+                    "stream": False
+                },
+                headers=headers,
+                timeout=120.0
+            )
+
+            if response.status_code == 429:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Monthly budget exceeded. Please contact admin."
+                )
+
+            response.raise_for_status()
+            return response.json()
+
+    except httpx.HTTPStatusError as e:
+        error_detail = str(e)
+        try:
+            error_body = e.response.json()
+            error_detail = error_body.get("detail", str(e))
+        except:
+            pass
+        raise HTTPException(status_code=e.response.status_code, detail=error_detail)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/chat/stream")
+async def chat_completion_stream(request: Request):
+    """
+    Streaming chat completion endpoint for web chat interface.
+    Returns Server-Sent Events.
+    """
+    user_email = request.headers.get("X-User-Email")
+    if not user_email:
+        raise HTTPException(status_code=401, detail="Missing X-User-Email header")
+
+    user_config = await get_user_config(user_email)
+    if not user_config:
+        raise HTTPException(status_code=401, detail="Unauthorized user")
+
+    body = await request.json()
+    model = body.get("model")
+    messages = body.get("messages", [])
+
+    # Check if model is allowed
+    allowed_models = user_config.get("allowed_models", ["*"])
+    if "*" not in allowed_models and model not in allowed_models:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Model '{model}' is not allowed for your account."
+        )
+
+    headers = {
+        "Authorization": f"Bearer {user_config['litellm_key']}",
+        "Content-Type": "application/json"
+    }
+
+    async def event_generator():
+        try:
+            async with httpx.AsyncClient() as client:
+                async with client.stream(
+                    "POST",
+                    f"{LITELLM_URL}/chat/completions",
+                    json={
+                        "model": model,
+                        "messages": messages,
+                        "stream": True
+                    },
+                    headers=headers,
+                    timeout=120.0
+                ) as response:
+                    async for line in response.aiter_lines():
+                        if line:
+                            yield f"{line}\n"
+
+        except Exception as e:
+            error_data = json.dumps({"error": str(e)})
+            yield f"data: {error_data}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+        }
+    )
+
+
+# ===== RAG Endpoints =====
+
+@app.post("/rag/ingest")
+async def rag_ingest_document(request: Request):
+    """
+    Ingest a document into the RAG system.
+    Parses, chunks, embeds, and stores the document.
+    """
+    if not HAS_RAG:
+        raise HTTPException(status_code=503, detail="RAG service not available")
+
+    user_email = request.headers.get("X-User-Email")
+    if not user_email:
+        raise HTTPException(status_code=401, detail="Missing X-User-Email header")
+
+    body = await request.json()
+    document_id = body.get("document_id")
+    file_path = body.get("file_path")
+    file_type = body.get("file_type")
+    original_name = body.get("original_name")
+
+    if not all([document_id, file_path, file_type, original_name]):
+        raise HTTPException(status_code=400, detail="Missing required fields")
+
+    # Verify file exists
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="File not found")
+
+    result = await ingest_document(document_id, file_path, file_type, original_name)
+
+    if not result.get("success"):
+        raise HTTPException(status_code=500, detail=result.get("error", "Ingestion failed"))
+
+    return result
+
+
+@app.post("/rag/query")
+async def rag_query_documents(request: Request):
+    """
+    Query the user's document knowledge base.
+    Returns the most relevant chunks.
+    """
+    if not HAS_RAG:
+        raise HTTPException(status_code=503, detail="RAG service not available")
+
+    user_email = request.headers.get("X-User-Email")
+    if not user_email:
+        raise HTTPException(status_code=401, detail="Missing X-User-Email header")
+
+    body = await request.json()
+    query = body.get("query")
+    top_k = body.get("top_k", 5)
+
+    if not query:
+        raise HTTPException(status_code=400, detail="Missing query")
+
+    chunks = await query_documents(user_email, query, top_k)
+
+    return {"chunks": chunks, "count": len(chunks)}
+
+
+@app.get("/rag/stats")
+async def rag_document_stats(request: Request):
+    """Get document statistics for a user."""
+    if not HAS_RAG:
+        raise HTTPException(status_code=503, detail="RAG service not available")
+
+    user_email = request.headers.get("X-User-Email")
+    if not user_email:
+        raise HTTPException(status_code=401, detail="Missing X-User-Email header")
+
+    stats = await get_document_stats(user_email)
+    return stats
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@
     <script src="https://unpkg.com/htmx.org@1.9.8"></script>
     <style>
         :root {
-            --sidebar-width: 250px;
+            --sidebar-width: 200px;
         }
         body {
             min-height: 100vh;
@@ -23,6 +23,7 @@
             background: #212529;
             padding-top: 1rem;
             z-index: 1000;
+            overflow-y: auto;
         }
         .sidebar .nav-link {
             color: rgba(255, 255, 255, 0.8);
@@ -41,6 +42,15 @@
         .sidebar .nav-link i {
             width: 1.5rem;
             margin-right: 0.5rem;
+        }
+        .nav-section-label {
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 1rem 1rem 0.5rem;
+            margin-top: 0.5rem;
         }
         .main-content {
             margin-left: var(--sidebar-width);
@@ -103,11 +113,23 @@
 <body>
     {% if user %}
     <nav class="sidebar d-flex flex-column">
-        <div class="sidebar-brand">
-            <h5><i class="bi bi-shield-lock me-2"></i>Enclave AI</h5>
-            <small>Admin Dashboard</small>
+        <div class="sidebar-brand text-center">
+            <img src="/static/images/logo-alpha.png" alt="Enclave AI" style="height: 150px; margin-bottom: 0.5rem;">
         </div>
         <ul class="nav flex-column">
+            <li class="nav-item">
+                <a class="nav-link {% if '/chat' in request.url.path %}active{% endif %}" href="/chat">
+                    <i class="bi bi-chat-dots"></i> Chat
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/documents' in request.url.path %}active{% endif %}" href="/documents">
+                    <i class="bi bi-file-earmark-text"></i> Documents
+                </a>
+            </li>
+
+            <li class="nav-section-label">Admin</li>
+
             <li class="nav-item">
                 <a class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}" href="/dashboard">
                     <i class="bi bi-speedometer2"></i> Dashboard
@@ -120,7 +142,7 @@
             </li>
             <li class="nav-item">
                 <a class="nav-link {% if request.url.path == '/system' %}active{% endif %}" href="/system">
-                    <i class="bi bi-gear"></i> System Status
+                    <i class="bi bi-gear"></i> Status
                 </a>
             </li>
             <li class="nav-item">

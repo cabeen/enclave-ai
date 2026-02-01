@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}My Documents - Enclave AI{% endblock %}
+
+{% block head %}
+<style>
+    .upload-zone {
+        border: 2px dashed #dee2e6;
+        border-radius: 0.5rem;
+        padding: 2rem;
+        text-align: center;
+        transition: all 0.2s;
+        background: #fff;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.dragover {
+        border-color: #0d6efd;
+        background: #f8f9ff;
+    }
+
+    .upload-zone i {
+        font-size: 3rem;
+        color: #6c757d;
+        margin-bottom: 1rem;
+    }
+
+    .upload-zone.dragover i {
+        color: #0d6efd;
+    }
+
+    .file-input {
+        display: none;
+    }
+
+    .document-card {
+        background: #fff;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .document-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 0.375rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+    }
+
+    .document-icon.pdf {
+        background: #fdf2f2;
+        color: #dc3545;
+    }
+
+    .document-icon.docx,
+    .document-icon.doc {
+        background: #eff6ff;
+        color: #0d6efd;
+    }
+
+    .document-icon.text,
+    .document-icon.markdown {
+        background: #f0fdf4;
+        color: #198754;
+    }
+
+    .document-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .document-name {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .document-meta {
+        font-size: 0.875rem;
+        color: #6c757d;
+    }
+
+    .document-status {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+        margin-left: auto;
+    }
+
+    .status-badge {
+        padding: 0.5rem 1.25rem;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        min-height: 38px;
+        min-width: 80px;
+        box-sizing: border-box;
+    }
+
+    .document-actions {
+        display: flex;
+        gap: 0.5rem;
+        flex-shrink: 0;
+        margin-left: 1rem;
+    }
+
+    .status-badge.processing {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-badge.ready {
+        background: #d1e7dd;
+        color: #0f5132;
+    }
+
+    .status-badge.error {
+        background: #f8d7da;
+        color: #842029;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem;
+        color: #6c757d;
+    }
+
+    .empty-state i {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+    }
+
+    .upload-progress {
+        display: none;
+        margin-top: 1rem;
+    }
+
+    .upload-progress.active {
+        display: block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>My Documents</h2>
+    <span class="text-muted">{{ documents|length }} document{{ 's' if documents|length != 1 else '' }}</span>
+</div>
+
+<!-- Upload Zone -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+            <i class="bi bi-cloud-arrow-up d-block"></i>
+            <h5>Upload Documents</h5>
+            <p class="text-muted mb-0">
+                Drag and drop files here, or click to browse<br>
+                <small>Supported: PDF, DOCX, TXT, MD (max 10MB)</small>
+            </p>
+        </div>
+
+        <input type="file" id="file-input" class="file-input" accept=".pdf,.docx,.doc,.txt,.md" multiple onchange="handleFileSelect(this.files)">
+
+        <div class="upload-progress" id="upload-progress">
+            <div class="progress">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+            </div>
+            <small class="text-muted">Uploading and processing...</small>
+        </div>
+    </div>
+</div>
+
+<!-- Documents List -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">Uploaded Documents</h5>
+    </div>
+    <div class="card-body" id="documents-list">
+        {% if documents %}
+            {% for document in documents %}
+                {% include "partials/document_row.html" %}
+            {% endfor %}
+        {% else %}
+            <div class="empty-state" id="empty-state">
+                <i class="bi bi-file-earmark-text"></i>
+                <h5>No documents yet</h5>
+                <p class="mb-0">Upload documents to create a searchable knowledge base</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const uploadZone = document.getElementById('upload-zone');
+    const fileInput = document.getElementById('file-input');
+    const uploadProgress = document.getElementById('upload-progress');
+    const documentsList = document.getElementById('documents-list');
+
+    // Drag and drop handlers
+    uploadZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+        uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        handleFileSelect(e.dataTransfer.files);
+    });
+
+    async function handleFileSelect(files) {
+        if (!files.length) return;
+
+        // Remove empty state
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) {
+            emptyState.remove();
+        }
+
+        uploadProgress.classList.add('active');
+
+        for (const file of files) {
+            await uploadFile(file);
+        }
+
+        uploadProgress.classList.remove('active');
+        fileInput.value = '';
+    }
+
+    async function uploadFile(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/documents/upload', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (response.ok) {
+                const html = await response.text();
+                documentsList.insertAdjacentHTML('afterbegin', html);
+            } else {
+                console.error('Upload failed:', response.statusText);
+                alert(`Failed to upload ${file.name}`);
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+            alert(`Error uploading ${file.name}: ${error.message}`);
+        }
+    }
+
+    async function deleteDocument(id, element) {
+        if (!confirm('Delete this document? This will also remove it from the knowledge base.')) return;
+
+        try {
+            const response = await fetch(`/documents/${id}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                // Find and remove the document card
+                const card = element.closest('.document-card');
+                if (card) {
+                    card.remove();
+                }
+
+                // Show empty state if no documents left
+                if (documentsList.querySelectorAll('.document-card').length === 0) {
+                    documentsList.innerHTML = `
+                        <div class="empty-state" id="empty-state">
+                            <i class="bi bi-file-earmark-text"></i>
+                            <h5>No documents yet</h5>
+                            <p class="mb-0">Upload documents to create a searchable knowledge base</p>
+                        </div>
+                    `;
+                }
+            } else {
+                alert('Failed to delete document');
+            }
+        } catch (error) {
+            console.error('Delete error:', error);
+            alert('Error deleting document');
+        }
+    }
+
+    // Poll for processing status
+    function pollDocumentStatus(docId, element) {
+        const statusBadge = element.querySelector('.status-badge');
+        if (!statusBadge || !statusBadge.classList.contains('processing')) return;
+
+        const interval = setInterval(async () => {
+            try {
+                const response = await fetch(`/documents/${docId}/status`);
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.status !== 'processing') {
+                        clearInterval(interval);
+                        statusBadge.className = `status-badge ${data.status}`;
+                        statusBadge.textContent = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+
+                        if (data.status === 'error') {
+                            statusBadge.title = data.error_message || 'Processing failed';
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('Status check error:', error);
+                clearInterval(interval);
+            }
+        }, 3000);
+    }
+
+    // Start polling for any processing documents
+    document.querySelectorAll('.document-card').forEach(card => {
+        const docId = card.dataset.documentId;
+        if (docId) {
+            pollDocumentStatus(docId, card);
+        }
+    });
+</script>
+{% endblock %}

@@ -36,19 +36,44 @@ async def close_pool():
 
 
 def split_sql_statements(sql: str) -> list:
-    """Split SQL into individual statements, handling comments and strings."""
+    """Split SQL into individual statements, handling comments, strings, and dollar-quoting."""
     statements = []
     current = []
     in_string = False
     in_comment = False
     in_block_comment = False
+    in_dollar_quote = False
+    dollar_quote_tag = ""
     i = 0
 
     while i < len(sql):
         char = sql[i]
 
+        # Handle dollar-quoting (PostgreSQL $$ or $tag$)
+        if not in_string and not in_comment and not in_block_comment and char == '$':
+            # Look for dollar quote tag
+            j = i + 1
+            while j < len(sql) and (sql[j].isalnum() or sql[j] == '_'):
+                j += 1
+            if j < len(sql) and sql[j] == '$':
+                tag = sql[i:j+1]
+                if in_dollar_quote and tag == dollar_quote_tag:
+                    # End of dollar-quoted string
+                    in_dollar_quote = False
+                    current.append(tag)
+                    i = j
+                elif not in_dollar_quote:
+                    # Start of dollar-quoted string
+                    in_dollar_quote = True
+                    dollar_quote_tag = tag
+                    current.append(tag)
+                    i = j
+                else:
+                    current.append(char)
+            else:
+                current.append(char)
         # Handle block comments
-        if not in_string and not in_comment and i + 1 < len(sql) and sql[i:i+2] == '/*':
+        elif not in_string and not in_comment and not in_dollar_quote and i + 1 < len(sql) and sql[i:i+2] == '/*':
             in_block_comment = True
             current.append(char)
             i += 1
@@ -59,18 +84,18 @@ def split_sql_statements(sql: str) -> list:
             i += 1
             current.append(sql[i])
         # Handle line comments
-        elif not in_string and not in_block_comment and i + 1 < len(sql) and sql[i:i+2] == '--':
+        elif not in_string and not in_block_comment and not in_dollar_quote and i + 1 < len(sql) and sql[i:i+2] == '--':
             in_comment = True
             current.append(char)
         elif in_comment and char == '\n':
             in_comment = False
             current.append(char)
         # Handle strings
-        elif not in_comment and not in_block_comment and char == "'":
+        elif not in_comment and not in_block_comment and not in_dollar_quote and char == "'":
             in_string = not in_string
             current.append(char)
         # Handle statement terminator
-        elif not in_string and not in_comment and not in_block_comment and char == ';':
+        elif not in_string and not in_comment and not in_block_comment and not in_dollar_quote and char == ';':
             stmt = ''.join(current).strip()
             if stmt:
                 statements.append(stmt)

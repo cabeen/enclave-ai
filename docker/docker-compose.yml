@@ -4,7 +4,7 @@ services:
   # ===== Database Services =====
 
   postgres:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     container_name: postgres
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
@@ -117,8 +117,10 @@ services:
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-ollama/nomic-embed-text}
     volumes:
       - ./services/admin-control:/app
+      - uploads-data:/app/uploads
     restart: unless-stopped
     networks:
       - enclave-network
@@ -146,9 +148,11 @@ services:
       - ADMIN_DASHBOARD_SECRET_KEY=${ADMIN_DASHBOARD_SECRET_KEY:-change-me-in-production}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - DOCKER_API_VERSION=1.43
+      - UPLOAD_DIR=/app/uploads
     volumes:
       - ./services/admin-dashboard:/app
       - /var/run/docker.sock:/var/run/docker.sock
+      - uploads-data:/app/uploads
     restart: unless-stopped
     networks:
       - enclave-network
@@ -212,6 +216,7 @@ volumes:
   postgres-data:
   redis-data:
   signal-data:
+  uploads-data:
 
 networks:
   enclave-network:
