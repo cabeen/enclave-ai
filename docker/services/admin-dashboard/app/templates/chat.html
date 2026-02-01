@@ -41,7 +41,7 @@
 
     .chat-sidebar {
         width: 280px;
-        background: #fff;
+        background: #e9ecef;
         border-right: 1px solid #dee2e6;
         display: flex;
         flex-direction: column;
@@ -125,6 +125,11 @@
         color: #6c757d;
     }
 
+    .chat-sidebar-footer {
+        padding: 0.75rem;
+        border-top: 1px solid #dee2e6;
+    }
+
     .chat-main {
         flex: 1;
         display: flex;
@@ -134,7 +139,7 @@
 
     .chat-header {
         padding: 1rem;
-        background: #fff;
+        background: #e9ecef;
         border-bottom: 1px solid #dee2e6;
         display: flex;
         align-items: center;
@@ -439,6 +444,12 @@
                     <small>No conversations yet</small>
                 </div>
             {% endif %}
+        </div>
+
+        <div class="chat-sidebar-footer">
+            <a href="/chat/export/all" class="btn btn-outline-secondary btn-sm w-100" download>
+                <i class="bi bi-download me-2"></i>Export Chats
+            </a>
         </div>
     </div>
 

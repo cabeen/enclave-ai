@@ -3,10 +3,13 @@
 import logging
 import json
 import re
+import gzip
+import io
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Request, Form, HTTPException
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, Response
 
 import httpx
 
@@ -322,3 +325,64 @@ async def update_title(
 
     await chat_service.update_conversation_title(conversation_id, title)
     return {"success": True}
+
+
+@router.get("/export/all")
+async def export_chats(request: Request):
+    """Export all conversations as a compressed JSON file."""
+    user = await require_auth(request)
+
+    # Get all conversations for the user
+    conversations = await chat_service.get_user_conversations(user['email'])
+
+    # Build export data structure
+    export_data = {
+        "export_version": "1.0",
+        "exported_at": datetime.utcnow().isoformat() + "Z",
+        "user_email": user['email'],
+        "conversation_count": len(conversations),
+        "conversations": []
+    }
+
+    # Get messages for each conversation
+    for conv in conversations:
+        messages = await chat_service.get_conversation_messages(conv['id'], user['email'])
+
+        conv_data = {
+            "id": conv['id'],
+            "title": conv['title'],
+            "model": conv.get('model', 'unknown'),
+            "created_at": conv['created_at'].isoformat() if conv.get('created_at') else None,
+            "updated_at": conv['updated_at'].isoformat() if conv.get('updated_at') else None,
+            "message_count": len(messages),
+            "messages": [
+                {
+                    "role": msg['role'],
+                    "content": msg['content'],
+                    "created_at": msg['created_at'].isoformat() if msg.get('created_at') else None
+                }
+                for msg in messages
+            ]
+        }
+        export_data["conversations"].append(conv_data)
+
+    # Convert to JSON and compress with gzip
+    json_bytes = json.dumps(export_data, indent=2, ensure_ascii=False).encode('utf-8')
+
+    buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=buffer, mode='wb') as gz:
+        gz.write(json_bytes)
+
+    compressed_data = buffer.getvalue()
+
+    # Generate filename with timestamp
+    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    filename = f"enclave_chats_export_{timestamp}.json.gz"
+
+    return Response(
+        content=compressed_data,
+        media_type="application/gzip",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}"
+        }
+    )

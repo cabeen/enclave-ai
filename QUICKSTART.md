@@ -75,8 +75,9 @@ docker-compose logs litellm-init
 brew install ollama
 ollama serve  # Run in separate terminal or background
 
-# Download a model
-ollama pull llama3.1:8b
+# Download models
+ollama pull llama3.1:8b          # Chat model
+ollama pull nomic-embed-text     # Required for document search (RAG)
 ```
 
 **On Linux:**
@@ -84,8 +85,9 @@ ollama pull llama3.1:8b
 curl -fsSL https://ollama.com/install.sh | sh
 systemctl start ollama
 
-# Download a model
-ollama pull llama3.1:8b
+# Download models
+ollama pull llama3.1:8b          # Chat model
+ollama pull nomic-embed-text     # Required for document search (RAG)
 ```
 
 ### Step 6: Register Signal Bot
@@ -302,9 +304,65 @@ docker-compose up -d --force-recreate litellm
 
 **Note:** If traces don't appear, make sure you don't have old `LANGFUSE_*` environment variables exported in your shell (run `unset LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY` if needed).
 
+### Step 11: Setup Web Dashboard (Optional)
+
+The Admin Dashboard provides a web-based interface for chat, document management, and system administration as an alternative to Signal.
+
+**1. Create a dashboard admin user:**
+
+```bash
+# Connect to PostgreSQL
+docker exec -it postgres psql -U enclave -d enclave
+
+# Create admin user (change email and password as needed)
+INSERT INTO users (email, password_hash, role, created_at)
+VALUES (
+    'admin@example.com',
+    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4.VTtYr0HZvUvKHi',  -- password: admin123
+    'admin',
+    NOW()
+);
+
+\q
+```
+
+**Note:** The default password above is `admin123`. For production, generate a proper bcrypt hash:
+```python
+import bcrypt
+bcrypt.hashpw(b'your-secure-password', bcrypt.gensalt()).decode()
+```
+
+**2. Access the dashboard:**
+
+- Go to `http://localhost:8001`
+- Login with your admin credentials
+- You'll see the dashboard with Chat, Documents, and Admin sections
+
+**3. Using the Web Chat:**
+
+- Click **Chat** in the sidebar
+- Select a model from the dropdown (local models show a green shield icon)
+- Start chatting! Conversations are saved automatically
+- Use `/docs <query>` to search your uploaded documents
+
+**4. Managing Documents:**
+
+- Click **Documents** in the sidebar
+- Upload PDF, DOCX, TXT, or Markdown files
+- Documents are processed and indexed for RAG (Retrieval-Augmented Generation)
+- Query your documents in chat using `/docs <query>`
+
+**Admin Features:**
+- **Dashboard**: System overview and health status
+- **Users**: Manage user accounts and permissions
+- **Status**: View service health and model availability
+- **Activity**: Monitor recent system activity
+- **Logs**: View system logs
+
 ## Accessing Services
 
 **Service URLs (localhost):**
+- **Admin Dashboard**: `http://localhost:8001` - Web UI for chat, documents, admin
 - **Langfuse Dashboard**: `http://localhost:3001` - Analytics and logs
 - **LiteLLM API**: `http://localhost:4000` - Model proxy (internal)
 - **Admin Service**: `http://localhost:8000` - Control service (internal)
